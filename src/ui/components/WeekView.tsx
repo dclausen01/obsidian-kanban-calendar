@@ -23,6 +23,8 @@ export interface WeekViewProps {
   date: Date;
   index: TaskIndex;
   events: EventIndex;
+  /** Public holiday names by ISO day. */
+  holidays: ReadonlyMap<string, string>;
   colors: readonly TaskColorConfig[];
   onSelectTask(task: KanbanTask): void;
   onCreateTask(iso: string, time?: string): void;
@@ -75,6 +77,7 @@ export function WeekView({
   date,
   index,
   events,
+  holidays,
   colors,
   onSelectTask,
   onCreateTask,
@@ -117,7 +120,8 @@ export function WeekView({
             key={day.iso}
             className={`kanban-calendar-week-day${day.isToday ? ' is-today' : ''}${
               day.isWeekend ? ' is-weekend' : ''
-            }`}
+            }${holidays.has(day.iso) ? ' is-holiday' : ''}`}
+            title={holidays.get(day.iso)}
           >
             <span className="kanban-calendar-weekday">
               {day.date.toLocaleDateString('de-DE', { weekday: 'short' })}
@@ -165,6 +169,7 @@ export function WeekView({
             day={entry.day}
             entries={entry.timed}
             events={entry.events.filter((event) => event.time)}
+            isHoliday={holidays.has(entry.day.iso)}
             colors={colors}
             fromHour={fromHour}
             hours={hours.length}
@@ -250,6 +255,7 @@ function DayColumn({
   day,
   entries,
   events,
+  isHoliday,
   colors,
   fromHour,
   hours,
@@ -260,6 +266,7 @@ function DayColumn({
   day: GridDay;
   entries: TimedEntry[];
   events: readonly OverlayEvent[];
+  isHoliday: boolean;
   colors: readonly TaskColorConfig[];
   fromHour: number;
   hours: number;
@@ -285,7 +292,7 @@ function DayColumn({
       ref={columnRef}
       className={`kanban-calendar-day-column${day.isToday ? ' is-today' : ''}${
         day.isWeekend ? ' is-weekend' : ''
-      }`}
+      }${isHoliday ? ' is-holiday' : ''}`}
       style={{ height }}
       onDragOver={(event) => {
         event.preventDefault();

@@ -18,6 +18,8 @@ export interface MonthViewProps {
   date: Date;
   index: TaskIndex;
   events: EventIndex;
+  /** Public holiday names by ISO day. */
+  holidays: ReadonlyMap<string, string>;
   colors: readonly TaskColorConfig[];
   onSelectTask(task: KanbanTask): void;
   onCreateTask(iso: string): void;
@@ -29,6 +31,7 @@ export function MonthView({
   date,
   index,
   events,
+  holidays,
   colors,
   onSelectTask,
   onCreateTask,
@@ -53,6 +56,7 @@ export function MonthView({
             day={day}
             tasks={tasksOn(index, day.iso)}
             events={eventsOn(events, day.iso)}
+            holiday={holidays.get(day.iso)}
             colors={colors}
             onSelectTask={onSelectTask}
             onCreateTask={onCreateTask}
@@ -69,6 +73,7 @@ function MonthCell({
   day,
   tasks,
   events,
+  holiday,
   colors,
   onSelectTask,
   onCreateTask,
@@ -78,6 +83,7 @@ function MonthCell({
   day: GridDay;
   tasks: readonly KanbanTask[];
   events: readonly OverlayEvent[];
+  holiday?: string;
   colors: readonly TaskColorConfig[];
   onSelectTask(task: KanbanTask): void;
   onCreateTask(iso: string): void;
@@ -94,6 +100,7 @@ function MonthCell({
     day.inMonth ? '' : 'is-outside',
     day.isToday ? 'is-today' : '',
     day.isWeekend ? 'is-weekend' : '',
+    holiday ? 'is-holiday' : '',
     drop.isOver ? 'is-drop-target' : '',
   ]
     .filter(Boolean)
@@ -101,8 +108,9 @@ function MonthCell({
 
   return (
     <div className={classes} {...drop.handlers}>
-      <div className="kanban-calendar-day-head">
+      <div className="kanban-calendar-day-head" title={holiday}>
         <span className="kanban-calendar-day-number">{day.date.getDate()}</span>
+        {holiday && <span className="kanban-calendar-holiday-label">{holiday}</span>}
         <button
           type="button"
           className="kanban-calendar-add"

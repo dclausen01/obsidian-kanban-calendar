@@ -14,6 +14,7 @@ export interface CalendarHeaderProps {
 }
 
 const VIEW_LABELS: Array<[CalendarViewMode, string]> = [
+  ['agenda', 'Agenda'],
   ['week', 'Woche'],
   ['month', 'Monat'],
   ['year', 'Jahr'],
@@ -21,6 +22,8 @@ const VIEW_LABELS: Array<[CalendarViewMode, string]> = [
 
 function headerTitle(view: CalendarViewMode, date: Date): string {
   switch (view) {
+    case 'agenda':
+      return `ab ${date.toLocaleDateString('de-DE', { day: 'numeric', month: 'long' })}`;
     case 'week': {
       const monday = startOfWeek(date);
       const sunday = addDays(monday, 6);

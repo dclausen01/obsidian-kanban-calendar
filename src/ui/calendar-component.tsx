@@ -1,14 +1,18 @@
 import React, { useCallback, useMemo, useState } from 'react';
 
-import { shiftMonth, shiftYear, addDays } from '../calendar/date-utils';
+import { addDays, shiftMonth, shiftYear } from '../calendar/date-utils';
+import { holidayIndex } from '../calendar/holidays';
 import { buildEventIndex, eventsOn, type OverlayEvent } from '../calendar/event-index';
 import { backlogTasks, buildTaskIndex, tasksOn } from '../calendar/task-index';
 import type { NewTaskOptions, TaskUpdate } from '../parser/task-writer';
 import { minutesToTime, timeToMinutes } from '../syntax';
+import type { GermanState } from '../calendar/holidays';
 import type { CalendarViewMode, KanbanTask, TaskColorConfig } from '../types';
+import { AgendaView } from './components/AgendaView';
 import { BacklogPanel } from './components/BacklogPanel';
 import { CalendarHeader } from './components/CalendarHeader';
 import { DayTasksModal } from './components/DayTasksModal';
+import { EMPTY_FILTER, FilterBar, matchesFilter, type CalendarFilter } from './components/FilterBar';
 import { MonthView } from './components/MonthView';
 import { NewTaskModal } from './components/NewTaskModal';
 import { TaskDetailModal } from './components/TaskDetailModal';
@@ -25,6 +29,10 @@ export interface CalendarComponentProps {
   lanes?: readonly string[];
   /** Whether the backlog panel starts open, remembered across sessions. */
   backlogOpen?: boolean;
+  /** Federal state for public holidays; empty means nationwide only. */
+  holidayRegion?: GermanState | '';
+  /** Initial state of the "show completed" filter. */
+  showCompleted?: boolean;
   onOpenFile(task: KanbanTask): void;
   onOpenLinkedNote(noteName: string): void;
   onTaskUpdate(task: KanbanTask, update: TaskUpdate): void;
@@ -52,6 +60,8 @@ export function CalendarComponent({
   initialView,
   lanes = [],
   backlogOpen: initialBacklogOpen = false,
+  holidayRegion = '',
+  showCompleted = true,
   onOpenFile,
   onOpenLinkedNote,
   onTaskUpdate,
@@ -64,11 +74,30 @@ export function CalendarComponent({
   const [draft, setDraft] = useState<NewTaskDraft | null>(null);
   const [dayDetail, setDayDetail] = useState<string | null>(null);
   const [backlogOpen, setBacklogOpen] = useState(initialBacklogOpen);
+  const [filter, setFilter] = useState<CalendarFilter>({ ...EMPTY_FILTER, showCompleted });
 
-  const index = useMemo(() => buildTaskIndex(tasks), [tasks]);
+  // Filtering happens here rather than at load time, so toggling a tag is
+  // instant instead of a round trip through the vault.
+  const visible = useMemo(
+    () => tasks.filter((task) => matchesFilter(task, filter)),
+    [tasks, filter]
+  );
+
+  const availableTags = useMemo(() => {
+    const tags = new Set<string>();
+    for (const task of tasks) for (const tag of task.tags) tags.add(tag);
+    return [...tags].sort((a, b) => a.localeCompare(b));
+  }, [tasks]);
+
+  const index = useMemo(() => buildTaskIndex(visible), [visible]);
   const eventIndex = useMemo(() => buildEventIndex(events), [events]);
-  const backlog = useMemo(() => backlogTasks(tasks), [tasks]);
+  const backlog = useMemo(() => backlogTasks(visible), [visible]);
   const byId = useMemo(() => new Map(tasks.map((task) => [task.id, task])), [tasks]);
+
+  const holidays = useMemo(() => {
+    const year = date.getFullYear();
+    return holidayIndex([year - 1, year, year + 1], holidayRegion || undefined);
+  }, [date.getFullYear(), holidayRegion]);
 
   // Resolved from the live list, so an edit is reflected without the modal
   // holding on to a stale copy of the task.
@@ -82,6 +111,8 @@ export function CalendarComponent({
       }
       setDate((current) => {
         switch (view) {
+          case 'agenda':
+            return addDays(current, direction * 7);
           case 'week':
             return addDays(current, direction * 7);
           case 'month':
@@ -161,6 +192,8 @@ export function CalendarComponent({
         onToggleBacklog={toggleBacklog}
       />
 
+      <FilterBar filter={filter} availableTags={availableTags} onChange={setFilter} />
+
       <div className={`kanban-calendar-body${backlogOpen ? ' has-backlog' : ''}`}>
         {backlogOpen && (
           <BacklogPanel
@@ -174,11 +207,25 @@ export function CalendarComponent({
         )}
 
         <div className="kanban-calendar-main">
+        {view === 'agenda' && (
+          <AgendaView
+            date={date}
+            index={index}
+            events={eventIndex}
+            holidays={holidays}
+            colors={taskColors}
+            onSelectTask={(task) => setSelectedTaskId(task.id)}
+            onCreateTask={openCreate}
+            onMoveTask={moveTask}
+            onToggleComplete={toggleComplete}
+          />
+        )}
         {view === 'week' && (
           <WeekView
             date={date}
             index={index}
             events={eventIndex}
+            holidays={holidays}
             colors={taskColors}
             onSelectTask={(task) => setSelectedTaskId(task.id)}
             onCreateTask={openCreate}
@@ -190,6 +237,7 @@ export function CalendarComponent({
             date={date}
             index={index}
             events={eventIndex}
+            holidays={holidays}
             colors={taskColors}
             onSelectTask={(task) => setSelectedTaskId(task.id)}
             onCreateTask={openCreate}
@@ -200,7 +248,7 @@ export function CalendarComponent({
         {view === 'year' && (
           <YearView
             date={date}
-            tasks={tasks}
+            tasks={visible}
             onOpenMonth={(month) => {
               setDate(month);
               setView('month');

@@ -155,6 +155,117 @@
   font-weight: var(--font-semibold);
 }
 
+/* ------------------------------------------------------------ filter bar - */
+
+.kanban-calendar-filterbar {
+  display: flex;
+  align-items: center;
+  gap: var(--size-2-2);
+  flex-wrap: wrap;
+  padding: var(--size-2-2) var(--size-4-2);
+  border-bottom: 1px solid var(--background-modifier-border);
+}
+
+.kanban-calendar-filter-query {
+  flex: 1;
+  min-width: 6em;
+  font-size: var(--font-ui-smaller);
+}
+
+.kanban-calendar-filter-toggle {
+  display: flex;
+  align-items: center;
+  gap: var(--size-2-1);
+  font-size: var(--font-ui-smaller);
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.kanban-calendar-filter-tags {
+  display: flex;
+  gap: var(--size-2-1);
+  flex-wrap: wrap;
+  width: 100%;
+}
+
+.kanban-calendar-filter-tag {
+  padding: 0 var(--size-2-2);
+  border-radius: var(--radius-s);
+  background-color: var(--background-modifier-border);
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+  cursor: pointer;
+  box-shadow: none;
+}
+
+.kanban-calendar-filter-tag.is-active {
+  color: var(--text-on-accent);
+}
+
+/* --------------------------------------------------------------- agenda - */
+
+.kanban-calendar-agenda {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: var(--size-4-2);
+  display: flex;
+  flex-direction: column;
+  gap: var(--size-4-3);
+}
+
+.kanban-calendar-agenda-day {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: var(--size-2-2);
+  border-radius: var(--radius-s);
+  border-left: 3px solid transparent;
+}
+
+.kanban-calendar-agenda-day.is-today {
+  border-left-color: var(--interactive-accent);
+  background-color: var(--background-secondary);
+}
+
+.kanban-calendar-agenda-day.is-drop-target {
+  outline: 2px dashed var(--interactive-accent);
+  outline-offset: -2px;
+}
+
+.kanban-calendar-agenda-head {
+  display: flex;
+  align-items: baseline;
+  gap: var(--size-2-2);
+  margin-bottom: var(--size-2-1);
+}
+
+.kanban-calendar-agenda-date {
+  font-weight: var(--font-semibold);
+  text-transform: capitalize;
+}
+
+/* -------------------------------------------------------------- holidays - */
+
+.kanban-calendar-day.is-holiday,
+.kanban-calendar-day-column.is-holiday {
+  background-color: var(--background-secondary-alt);
+}
+
+.kanban-calendar-week-day.is-holiday {
+  color: var(--text-accent);
+}
+
+.kanban-calendar-holiday-label {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--font-ui-smaller);
+  color: var(--text-accent);
+}
+
 /* ----------------------------------------------------------------- tasks - */
 
 .kanban-calendar-task {

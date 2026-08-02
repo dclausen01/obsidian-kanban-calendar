@@ -139,10 +139,11 @@ export class KanbanCalendarView extends ItemView {
       const boardPath = settings.defaultKanbanBoard || undefined;
       const all = await this.repository.loadAll(boardPath);
       this.lanes = boardPath ? await this.repository.listLanes(boardPath) : [];
+      // Completion is filtered in the UI so the toolbar toggle is instant;
+      // the lane filter is structural and stays here.
       this.tasks = filterTasks(all, {
         includedLists: settings.includedLists,
         excludedLists: settings.excludedLists,
-        showCompleted: settings.showCompletedTasks,
       });
       debug('loaded', this.tasks.length, 'tasks');
     } catch (error) {
@@ -213,6 +214,8 @@ export class KanbanCalendarView extends ItemView {
         initialView: settings.calendarView,
         lanes: this.lanes,
         backlogOpen: settings.showBacklog,
+        holidayRegion: settings.holidayRegion,
+        showCompleted: settings.showCompletedTasks,
         onBacklogToggle: (open: boolean) => {
           this.plugin.settings.showBacklog = open;
           void this.plugin.saveSettings();

@@ -1,5 +1,6 @@
 import { App, Notice, Plugin, PluginSettingTab, Setting } from 'obsidian';
 
+import { GERMAN_STATES, type GermanState } from './calendar/holidays';
 import { reportError } from './log';
 import { TaskRepository } from './parser/task-repository';
 import {
@@ -140,6 +141,7 @@ class KanbanCalendarSettingTab extends PluginSettingTab {
       .setDesc('Ansicht beim Öffnen des Kalenders')
       .addDropdown((dropdown) =>
         dropdown
+          .addOption('agenda', 'Agenda (gut für schmale Seitenleiste)')
           .addOption('week', 'Woche')
           .addOption('month', 'Monat')
           .addOption('year', 'Jahr')
@@ -186,6 +188,21 @@ class KanbanCalendarSettingTab extends PluginSettingTab {
         })
       );
 
+    new Setting(containerEl)
+      .setName('Bundesland für Feiertage')
+      .setDesc(
+        'Gesetzliche Feiertage werden offline berechnet und im Kalender hinterlegt. ' +
+          'Schulferien lassen sich als Kalender-Abo ergänzen (siehe unten).'
+      )
+      .addDropdown((dropdown) => {
+        dropdown.addOption('', 'Nur bundesweite Feiertage');
+        for (const [code, name] of GERMAN_STATES) dropdown.addOption(code, name);
+        dropdown.setValue(this.plugin.settings.holidayRegion).onChange(async (value) => {
+          this.plugin.settings.holidayRegion = value as GermanState | '';
+          await this.commit();
+        });
+      });
+
     this.displayLaneFilter(containerEl);
     this.displayTaskColors(containerEl);
     this.displayIcsSources(containerEl);
@@ -196,7 +213,8 @@ class KanbanCalendarSettingTab extends PluginSettingTab {
     containerEl.createEl('p', {
       text:
         'Nur lesend: Termine aus diesen Kalendern erscheinen als Hintergrund im Wochen- und ' +
-        'Monatsraster, damit man Aufgaben in die freien Lücken plant. Es wird nichts zurückgeschrieben.',
+        'Monatsraster, damit man Aufgaben in die freien Lücken plant. Es wird nichts zurückgeschrieben. ' +
+        'Schulferien gibt es als ICS unter openholidaysapi.org.',
       cls: 'setting-item-description',
     });
 

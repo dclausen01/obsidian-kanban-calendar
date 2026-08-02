@@ -1,3 +1,4 @@
+import type { GermanState } from './calendar/holidays';
 import type { TimeSpan } from './syntax';
 
 export type { TimeSpan };
@@ -60,7 +61,7 @@ export interface TaskColorConfig {
   color: string;
 }
 
-export type CalendarViewMode = 'week' | 'month' | 'year';
+export type CalendarViewMode = 'agenda' | 'week' | 'month' | 'year';
 
 /** A subscribed read-only calendar shown behind the tasks. */
 export interface IcsSourceConfig {
@@ -80,6 +81,8 @@ export interface KanbanCalendarSettings {
   showSubtasks: boolean;
   /** Whether the backlog panel is open, remembered across sessions. */
   showBacklog: boolean;
+  /** Federal state for public holidays; empty means nationwide only. */
+  holidayRegion: GermanState | '';
   /** Read-only calendars drawn behind the tasks. */
   icsSources: IcsSourceConfig[];
   /** How long a fetched calendar stays fresh. */
@@ -101,6 +104,7 @@ export const DEFAULT_SETTINGS: KanbanCalendarSettings = {
   showCompletedTasks: true,
   showSubtasks: false,
   showBacklog: false,
+  holidayRegion: 'NI',
   icsSources: [],
   icsRefreshMinutes: 60,
   taskColors: [
