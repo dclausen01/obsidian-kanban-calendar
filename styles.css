@@ -446,6 +446,66 @@
   box-shadow: none;
 }
 
+/* ------------------------------------------------- deadlines & workload - */
+
+/*
+ * A deadline that falls on a different day than the work itself. Without this
+ * the two dates would be indistinguishable and a two-week task would make its
+ * submission day look like fourteen days of work.
+ */
+.kanban-calendar-due {
+  display: block;
+  width: 100%;
+  padding: 0 var(--size-2-2);
+  border: 1px dashed var(--text-error);
+  border-radius: var(--radius-s);
+  background: transparent;
+  color: var(--text-error);
+  font-size: var(--font-ui-smaller);
+  text-align: left;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  cursor: pointer;
+  box-shadow: none;
+}
+
+/* A card that occupies a range of days rather than a single one. */
+.kanban-calendar-task.is-span {
+  border-left-style: double;
+  border-left-width: 4px;
+}
+
+.kanban-calendar-workload {
+  height: 3px;
+  margin-top: auto;
+  border-radius: 2px;
+  background-color: var(--background-modifier-border);
+  overflow: hidden;
+  flex-shrink: 0;
+}
+
+.kanban-calendar-workload > span {
+  display: block;
+  height: 100%;
+  background-color: var(--interactive-accent);
+}
+
+.kanban-calendar-workload.is-overloaded > span {
+  background-color: var(--text-error);
+}
+
+.kanban-calendar-workload-label {
+  font-size: var(--font-ui-smaller);
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.kanban-calendar-workload-label.is-overloaded {
+  color: var(--text-error);
+  font-weight: var(--font-semibold);
+}
+
 /* ------------------------------------------------------------- week view - */
 
 .kanban-calendar-week {

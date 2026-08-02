@@ -3,6 +3,7 @@ import React from 'react';
 import { monthGrid, type GridDay } from '../../calendar/date-utils';
 import { eventsOn, type EventIndex, type OverlayEvent } from '../../calendar/event-index';
 import { tasksOn, type TaskIndex } from '../../calendar/task-index';
+import { dayWorkload, formatMinutes } from '../../calendar/workload';
 import type { KanbanTask, TaskColorConfig } from '../../types';
 import { useDropTarget } from '../use-drop-target';
 import { TaskChip } from './TaskChip';
@@ -20,7 +21,11 @@ export interface MonthViewProps {
   events: EventIndex;
   /** Public holiday names by ISO day. */
   holidays: ReadonlyMap<string, string>;
+  /** Deadlines that fall on a day other than the one they are scheduled on. */
+  due: TaskIndex;
   colors: readonly TaskColorConfig[];
+  workloadBudgetMinutes: number;
+  defaultTaskMinutes: number;
   onSelectTask(task: KanbanTask): void;
   onCreateTask(iso: string): void;
   onMoveTask(taskId: string, iso: string): void;
@@ -32,7 +37,10 @@ export function MonthView({
   index,
   events,
   holidays,
+  due,
   colors,
+  workloadBudgetMinutes,
+  defaultTaskMinutes,
   onSelectTask,
   onCreateTask,
   onMoveTask,
@@ -57,7 +65,10 @@ export function MonthView({
             tasks={tasksOn(index, day.iso)}
             events={eventsOn(events, day.iso)}
             holiday={holidays.get(day.iso)}
+            due={tasksOn(due, day.iso)}
             colors={colors}
+            workloadBudgetMinutes={workloadBudgetMinutes}
+            defaultTaskMinutes={defaultTaskMinutes}
             onSelectTask={onSelectTask}
             onCreateTask={onCreateTask}
             onMoveTask={onMoveTask}
@@ -74,7 +85,10 @@ function MonthCell({
   tasks,
   events,
   holiday,
+  due,
   colors,
+  workloadBudgetMinutes,
+  defaultTaskMinutes,
   onSelectTask,
   onCreateTask,
   onMoveTask,
@@ -84,13 +98,17 @@ function MonthCell({
   tasks: readonly KanbanTask[];
   events: readonly OverlayEvent[];
   holiday?: string;
+  due: readonly KanbanTask[];
   colors: readonly TaskColorConfig[];
+  workloadBudgetMinutes: number;
+  defaultTaskMinutes: number;
   onSelectTask(task: KanbanTask): void;
   onCreateTask(iso: string): void;
   onMoveTask(taskId: string, iso: string): void;
   onShowDay(iso: string): void;
 }): React.ReactElement {
   const drop = useDropTarget((taskId) => onMoveTask(taskId, day.iso));
+  const workload = dayWorkload(tasks, workloadBudgetMinutes, defaultTaskMinutes);
   const hidden =
     Math.max(0, tasks.length - VISIBLE_PER_CELL) +
     Math.max(0, events.length - VISIBLE_EVENTS_PER_CELL);
@@ -136,6 +154,17 @@ function MonthCell({
         {tasks.slice(0, VISIBLE_PER_CELL).map((task) => (
           <TaskChip key={task.id} task={task} colors={colors} compact onSelect={onSelectTask} />
         ))}
+        {due.map((task) => (
+          <button
+            key={`due-${task.id}`}
+            type="button"
+            className="kanban-calendar-due"
+            title={`Fällig: ${task.description} (eingeplant am ${task.date ?? 'unbestimmt'})`}
+            onClick={() => onSelectTask(task)}
+          >
+            fällig: {task.description}
+          </button>
+        ))}
         {hidden > 0 && (
           // Used to be a dead label; the tasks it hid were unreachable.
           <button type="button" className="kanban-calendar-more" onClick={() => onShowDay(day.iso)}>
@@ -143,6 +172,15 @@ function MonthCell({
           </button>
         )}
       </div>
+
+      {workloadBudgetMinutes > 0 && workload.minutes > 0 && (
+        <div
+          className={`kanban-calendar-workload${workload.overloaded ? ' is-overloaded' : ''}`}
+          title={`Geplant: ${formatMinutes(workload.minutes)} in ${workload.count} Aufgaben`}
+        >
+          <span style={{ width: `${Math.min(100, workload.ratio * 100)}%` }} />
+        </div>
+      )}
     </div>
   );
 }

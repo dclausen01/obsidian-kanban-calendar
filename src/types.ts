@@ -83,6 +83,10 @@ export interface KanbanCalendarSettings {
   showBacklog: boolean;
   /** Federal state for public holidays; empty means nationwide only. */
   holidayRegion: GermanState | '';
+  /** Minutes of task work a day can hold before it counts as overloaded; 0 disables the bar. */
+  workloadBudgetMinutes: number;
+  /** Minutes charged to a task that carries no time range. */
+  defaultTaskMinutes: number;
   /** Read-only calendars drawn behind the tasks. */
   icsSources: IcsSourceConfig[];
   /** How long a fetched calendar stays fresh. */
@@ -105,6 +109,8 @@ export const DEFAULT_SETTINGS: KanbanCalendarSettings = {
   showSubtasks: false,
   showBacklog: false,
   holidayRegion: 'NI',
+  workloadBudgetMinutes: 0,
+  defaultTaskMinutes: 30,
   icsSources: [],
   icsRefreshMinutes: 60,
   taskColors: [

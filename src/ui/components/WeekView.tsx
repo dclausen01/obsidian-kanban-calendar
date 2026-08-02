@@ -4,6 +4,7 @@ import { weekDays, type GridDay } from '../../calendar/date-utils';
 import { eventsOn, type EventIndex, type OverlayEvent } from '../../calendar/event-index';
 import { layoutBlocks, spanningHours, type TimeBlock } from '../../calendar/layout';
 import { tasksOn, type TaskIndex } from '../../calendar/task-index';
+import { dayWorkload, formatMinutes } from '../../calendar/workload';
 import { displayTime, minutesToTime, timeToMinutes } from '../../syntax';
 import type { KanbanTask, TaskColorConfig } from '../../types';
 import { readableTextColor, resolveTaskColor } from '../colors';
@@ -26,6 +27,8 @@ export interface WeekViewProps {
   /** Public holiday names by ISO day. */
   holidays: ReadonlyMap<string, string>;
   colors: readonly TaskColorConfig[];
+  workloadBudgetMinutes: number;
+  defaultTaskMinutes: number;
   onSelectTask(task: KanbanTask): void;
   onCreateTask(iso: string, time?: string): void;
   /** `startMinutes` omitted means "all day": the time marker is removed. */
@@ -79,6 +82,8 @@ export function WeekView({
   events,
   holidays,
   colors,
+  workloadBudgetMinutes,
+  defaultTaskMinutes,
   onSelectTask,
   onCreateTask,
   onMoveTask,
@@ -115,7 +120,13 @@ export function WeekView({
     <div className="kanban-calendar-week">
       <div className="kanban-calendar-week-head">
         <div className="kanban-calendar-gutter" />
-        {days.map((day) => (
+        {days.map((day) => {
+          const workload = dayWorkload(
+            tasksOn(index, day.iso),
+            workloadBudgetMinutes,
+            defaultTaskMinutes
+          );
+          return (
           <div
             key={day.iso}
             className={`kanban-calendar-week-day${day.isToday ? ' is-today' : ''}${
@@ -127,6 +138,16 @@ export function WeekView({
               {day.date.toLocaleDateString('de-DE', { weekday: 'short' })}
             </span>
             <span className="kanban-calendar-day-number">{day.date.getDate()}</span>
+            {workloadBudgetMinutes > 0 && workload.minutes > 0 && (
+              <span
+                className={`kanban-calendar-workload-label${
+                  workload.overloaded ? ' is-overloaded' : ''
+                }`}
+                title={`Geplant: ${formatMinutes(workload.minutes)} in ${workload.count} Aufgaben`}
+              >
+                {formatMinutes(workload.minutes)}
+              </span>
+            )}
             <button
               type="button"
               className="kanban-calendar-add"
@@ -136,7 +157,8 @@ export function WeekView({
               +
             </button>
           </div>
-        ))}
+          );
+        })}
       </div>
 
       <div className="kanban-calendar-allday">

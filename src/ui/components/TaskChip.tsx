@@ -44,14 +44,23 @@ export function TaskChip({
   };
 
   const time = task.time ? displayTime(task.time) : null;
+  const isSpan = task.endDate !== undefined;
   const progress = task.progress.total > 0 ? `${task.progress.done}/${task.progress.total}` : null;
-  const title = [time, task.description, progress && `(${progress})`].filter(Boolean).join(' ');
+  const title = [
+    time,
+    task.description,
+    progress && `(${progress})`,
+    isSpan && `bis ${task.endDate}`,
+    task.dueDate && `fällig ${task.dueDate}`,
+  ]
+    .filter(Boolean)
+    .join(' · ');
 
   return (
     <div
       className={`kanban-calendar-task${compact ? ' is-compact' : ''}${
         task.completed ? ' is-completed' : ''
-      }`}
+      }${isSpan ? ' is-span' : ''}`}
       style={style}
       title={title}
       draggable

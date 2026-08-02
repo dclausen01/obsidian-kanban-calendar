@@ -3,7 +3,7 @@ import React, { useCallback, useMemo, useState } from 'react';
 import { addDays, shiftMonth, shiftYear } from '../calendar/date-utils';
 import { holidayIndex } from '../calendar/holidays';
 import { buildEventIndex, eventsOn, type OverlayEvent } from '../calendar/event-index';
-import { backlogTasks, buildTaskIndex, tasksOn } from '../calendar/task-index';
+import { backlogTasks, buildDueIndex, buildTaskIndex, tasksOn } from '../calendar/task-index';
 import type { NewTaskOptions, TaskUpdate } from '../parser/task-writer';
 import { minutesToTime, timeToMinutes } from '../syntax';
 import type { GermanState } from '../calendar/holidays';
@@ -33,6 +33,10 @@ export interface CalendarComponentProps {
   holidayRegion?: GermanState | '';
   /** Initial state of the "show completed" filter. */
   showCompleted?: boolean;
+  /** Minutes of work a day can hold before it is drawn as overloaded; 0 hides the bar. */
+  workloadBudgetMinutes?: number;
+  /** Minutes charged to a task without a time range. */
+  defaultTaskMinutes?: number;
   onOpenFile(task: KanbanTask): void;
   onOpenLinkedNote(noteName: string): void;
   onTaskUpdate(task: KanbanTask, update: TaskUpdate): void;
@@ -62,6 +66,8 @@ export function CalendarComponent({
   backlogOpen: initialBacklogOpen = false,
   holidayRegion = '',
   showCompleted = true,
+  workloadBudgetMinutes = 0,
+  defaultTaskMinutes = 30,
   onOpenFile,
   onOpenLinkedNote,
   onTaskUpdate,
@@ -90,6 +96,7 @@ export function CalendarComponent({
   }, [tasks]);
 
   const index = useMemo(() => buildTaskIndex(visible), [visible]);
+  const dueIndex = useMemo(() => buildDueIndex(visible), [visible]);
   const eventIndex = useMemo(() => buildEventIndex(events), [events]);
   const backlog = useMemo(() => backlogTasks(visible), [visible]);
   const byId = useMemo(() => new Map(tasks.map((task) => [task.id, task])), [tasks]);
@@ -227,6 +234,8 @@ export function CalendarComponent({
             events={eventIndex}
             holidays={holidays}
             colors={taskColors}
+            workloadBudgetMinutes={workloadBudgetMinutes}
+            defaultTaskMinutes={defaultTaskMinutes}
             onSelectTask={(task) => setSelectedTaskId(task.id)}
             onCreateTask={openCreate}
             onMoveTask={moveTask}
@@ -238,7 +247,10 @@ export function CalendarComponent({
             index={index}
             events={eventIndex}
             holidays={holidays}
+            due={dueIndex}
             colors={taskColors}
+            workloadBudgetMinutes={workloadBudgetMinutes}
+            defaultTaskMinutes={defaultTaskMinutes}
             onSelectTask={(task) => setSelectedTaskId(task.id)}
             onCreateTask={openCreate}
             onMoveTask={moveTask}

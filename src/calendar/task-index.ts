@@ -51,6 +51,30 @@ export function tasksOn(index: TaskIndex, iso: string): readonly KanbanTask[] {
   return index.get(iso) ?? EMPTY;
 }
 
+/**
+ * Deadlines by day, for cards whose deadline is not the day they are scheduled
+ * on.
+ *
+ * Keeping these apart is the point of having two dates: a card worked on over
+ * two weeks should not make its submission day look like fourteen days of work,
+ * and the deadline should still be visible on the day it actually falls.
+ */
+export function buildDueIndex(tasks: readonly KanbanTask[]): TaskIndex {
+  const index = new Map<string, KanbanTask[]>();
+
+  for (const task of tasks) {
+    if (!task.dueDate || task.completed) continue;
+    if (task.dueDate === task.date) continue;
+
+    const bucket = index.get(task.dueDate);
+    if (bucket) bucket.push(task);
+    else index.set(task.dueDate, [task]);
+  }
+
+  for (const bucket of index.values()) bucket.sort(compareTasks);
+  return index;
+}
+
 /** Cards with no scheduled day — the backlog. */
 export function backlogTasks(tasks: readonly KanbanTask[]): KanbanTask[] {
   return tasks.filter((task) => !task.date).sort(compareTasks);

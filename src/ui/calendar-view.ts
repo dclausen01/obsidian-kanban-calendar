@@ -216,6 +216,8 @@ export class KanbanCalendarView extends ItemView {
         backlogOpen: settings.showBacklog,
         holidayRegion: settings.holidayRegion,
         showCompleted: settings.showCompletedTasks,
+        workloadBudgetMinutes: settings.workloadBudgetMinutes,
+        defaultTaskMinutes: settings.defaultTaskMinutes,
         onBacklogToggle: (open: boolean) => {
           this.plugin.settings.showBacklog = open;
           void this.plugin.saveSettings();

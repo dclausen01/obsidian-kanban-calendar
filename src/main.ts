@@ -203,6 +203,39 @@ class KanbanCalendarSettingTab extends PluginSettingTab {
         });
       });
 
+    new Setting(containerEl)
+      .setName('Tages-Budget')
+      .setDesc(
+        'Stunden Aufgabenzeit, die ein Tag fassen soll. Darüber wird der Tag als überplant ' +
+          'markiert. 0 blendet die Auslastungsanzeige aus.'
+      )
+      .addText((text) =>
+        text
+          .setPlaceholder('0')
+          .setValue(String(this.plugin.settings.workloadBudgetMinutes / 60 || 0))
+          .onChange(async (value) => {
+            const hours = Number(value.replace(',', '.'));
+            if (!Number.isFinite(hours) || hours < 0) return;
+            this.plugin.settings.workloadBudgetMinutes = Math.round(hours * 60);
+            await this.commit(false);
+          })
+      );
+
+    new Setting(containerEl)
+      .setName('Dauer ohne Zeitangabe')
+      .setDesc('Minuten, mit denen eine Aufgabe ohne Zeitblock in die Auslastung eingeht.')
+      .addText((text) =>
+        text
+          .setPlaceholder('30')
+          .setValue(String(this.plugin.settings.defaultTaskMinutes))
+          .onChange(async (value) => {
+            const minutes = Number(value);
+            if (!Number.isFinite(minutes) || minutes < 0) return;
+            this.plugin.settings.defaultTaskMinutes = Math.round(minutes);
+            await this.commit(false);
+          })
+      );
+
     this.displayLaneFilter(containerEl);
     this.displayTaskColors(containerEl);
     this.displayIcsSources(containerEl);
