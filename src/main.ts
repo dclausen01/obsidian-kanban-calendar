@@ -40,6 +40,14 @@ export default class KanbanCalendarPlugin extends Plugin {
       },
     });
 
+    this.addCommand({
+      id: 'export-kanban-calendar-ics',
+      name: 'Aufgaben als ICS exportieren',
+      callback: () => {
+        void this.exportIcs();
+      },
+    });
+
     this.addSettingTab(new KanbanCalendarSettingTab(this.app, this));
   }
 
@@ -67,6 +75,24 @@ export default class KanbanCalendarPlugin extends Plugin {
     for (const leaf of this.app.workspace.getLeavesOfType(VIEW_TYPE_KANBAN_CALENDAR)) {
       const view = leaf.view;
       if (view instanceof KanbanCalendarView) await view.reloadFromSettings();
+    }
+  }
+
+  /** Writes the calendar's tasks to the configured ICS file. */
+  async exportIcs(): Promise<void> {
+    const [leaf] = this.app.workspace.getLeavesOfType(VIEW_TYPE_KANBAN_CALENDAR);
+    const view = leaf?.view;
+    if (!(view instanceof KanbanCalendarView)) {
+      new Notice('Bitte zuerst den Kanban-Kalender öffnen.');
+      return;
+    }
+
+    try {
+      const path = await view.exportIcs(this.settings.icsExportPath);
+      new Notice(`Kalender exportiert nach ${path}`);
+    } catch (error) {
+      reportError('Could not export the calendar', error);
+      new Notice('Export fehlgeschlagen. Siehe Konsole für Details.');
     }
   }
 
@@ -232,6 +258,19 @@ class KanbanCalendarSettingTab extends PluginSettingTab {
             const minutes = Number(value);
             if (!Number.isFinite(minutes) || minutes < 0) return;
             this.plugin.settings.defaultTaskMinutes = Math.round(minutes);
+            await this.commit(false);
+          })
+      );
+
+    new Setting(containerEl)
+      .setName('Export-Datei')
+      .setDesc('Pfad, in den der Befehl "Aufgaben als ICS exportieren" schreibt.')
+      .addText((text) =>
+        text
+          .setPlaceholder('Kalender/kanban.ics')
+          .setValue(this.plugin.settings.icsExportPath)
+          .onChange(async (value) => {
+            this.plugin.settings.icsExportPath = value.trim() || 'kanban-kalender.ics';
             await this.commit(false);
           })
       );

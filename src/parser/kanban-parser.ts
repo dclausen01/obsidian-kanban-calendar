@@ -11,6 +11,7 @@
  * checkbox up to the next top-level checkbox or the next lane heading.
  */
 import type { KanbanTask, TaskProgress } from '../types';
+import { findInteropAttributes, stripInteropMarkers } from './interop';
 import {
   cleanDescription,
   findAttributes,
@@ -35,6 +36,11 @@ const ARCHIVE_SEPARATOR = /^\*\*\*\s*$/;
 export interface ParseOptions {
   /** Emit indented checkbox lines as tasks of their own. Default `false`. */
   includeSubtasks?: boolean;
+  /**
+   * Also read the Tasks plugin's emoji fields and Dataview inline fields.
+   * Default `true` — a vault rarely uses only one syntax.
+   */
+  readForeignSyntax?: boolean;
 }
 
 interface CheckboxLine {
@@ -87,7 +93,7 @@ interface Metadata {
   linkedNote?: string;
 }
 
-function collectMetadata(texts: string[]): Metadata {
+function collectMetadata(texts: string[], readForeign: boolean): Metadata {
   const attributes: Attributes = {};
   const tags: string[] = [];
   let time: TimeSpan | undefined;
@@ -105,6 +111,20 @@ function collectMetadata(texts: string[]): Metadata {
     for (const tag of findTags(text)) {
       if (!tags.includes(tag)) tags.push(tag);
     }
+
+    // Foreign syntax fills only what the native markers left open.
+    if (!readForeign) continue;
+    const foreign = findInteropAttributes(text);
+    if (attributes.date === undefined && foreign.date) attributes.date = foreign.date;
+    if (attributes.due === undefined && foreign.due) attributes.due = foreign.due;
+    if (attributes.repeat === undefined && foreign.repeat) attributes.repeat = foreign.repeat;
+    if (!time && foreign.time) time = foreign.time;
+  }
+
+  // A card that only carries a deadline still has to appear somewhere, and the
+  // deadline is the only day it can honestly appear on.
+  if (attributes.date === undefined && attributes.due !== undefined) {
+    attributes.date = attributes.due;
   }
 
   return { attributes, time, tags, linkedNote };
@@ -120,8 +140,8 @@ function buildTask(
 ): KanbanTask {
   const task: KanbanTask = {
     id: `${filePath}:${checkbox.index}`,
-    description: cleanDescription(checkbox.text),
-    title: splitMarkers(checkbox.text).title,
+    description: stripInteropMarkers(cleanDescription(checkbox.text)),
+    title: stripInteropMarkers(splitMarkers(checkbox.text).title),
     rawText: checkbox.text,
     tags: metadata.tags,
     completed: checkbox.completed,
@@ -159,6 +179,7 @@ export function parseBoard(
 ): KanbanTask[] {
   const tasks: KanbanTask[] = [];
   const lines = contentLines(content.split('\n'));
+  const readForeign = options.readForeignSyntax !== false;
   let listName: string | undefined;
 
   for (let cursor = 0; cursor < lines.length; cursor++) {
@@ -208,7 +229,7 @@ export function parseBoard(
     }
     cursor = lookahead - 1;
 
-    const cardMetadata = collectMetadata(cardTexts);
+    const cardMetadata = collectMetadata(cardTexts, readForeign);
     const cardId = `${filePath}:${index}`;
     const progress: TaskProgress = {
       done: subtasks.filter((subtask) => subtask.completed).length,
@@ -220,7 +241,7 @@ export function parseBoard(
     if (!options.includeSubtasks) continue;
 
     for (const subtask of subtasks) {
-      const own = collectMetadata([subtask.text]);
+      const own = collectMetadata([subtask.text], readForeign);
       // A subtask without its own scheduling inherits the card's.
       const metadata: Metadata = {
         attributes: { ...cardMetadata.attributes, ...own.attributes },

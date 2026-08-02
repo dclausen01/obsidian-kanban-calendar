@@ -60,10 +60,10 @@ export function TaskChip({
     <div
       className={`kanban-calendar-task${compact ? ' is-compact' : ''}${
         task.completed ? ' is-completed' : ''
-      }${isSpan ? ' is-span' : ''}`}
+      }${isSpan ? ' is-span' : ''}${task.virtualOf ? ' is-virtual' : ''}`}
       style={style}
-      title={title}
-      draggable
+      title={task.virtualOf ? `${title} · Wiederholung` : title}
+      draggable={!task.virtualOf}
       onDragStart={handleDragStart}
       onClick={() => onSelect(task)}
       role="button"
@@ -75,7 +75,7 @@ export function TaskChip({
         }
       }}
     >
-      {onToggleComplete && (
+      {onToggleComplete && !task.virtualOf && (
         <input
           type="checkbox"
           className="kanban-calendar-task-checkbox"

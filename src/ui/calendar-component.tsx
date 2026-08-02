@@ -2,10 +2,11 @@ import React, { useCallback, useMemo, useState } from 'react';
 
 import { addDays, shiftMonth, shiftYear } from '../calendar/date-utils';
 import { holidayIndex } from '../calendar/holidays';
+import { expandRecurringTasks } from '../calendar/recurrence';
 import { buildEventIndex, eventsOn, type OverlayEvent } from '../calendar/event-index';
 import { backlogTasks, buildDueIndex, buildTaskIndex, tasksOn } from '../calendar/task-index';
 import type { NewTaskOptions, TaskUpdate } from '../parser/task-writer';
-import { minutesToTime, timeToMinutes } from '../syntax';
+import { formatIsoDate, minutesToTime, timeToMinutes } from '../syntax';
 import type { GermanState } from '../calendar/holidays';
 import type { CalendarViewMode, KanbanTask, TaskColorConfig } from '../types';
 import { AgendaView } from './components/AgendaView';
@@ -42,6 +43,8 @@ export interface CalendarComponentProps {
   onTaskUpdate(task: KanbanTask, update: TaskUpdate): void;
   onTaskCreate(options: NewTaskOptions): void;
   onBacklogToggle?(open: boolean): void;
+  /** Opens (or creates) the daily note for a day. */
+  onOpenDailyNote?(iso: string): void;
 }
 
 interface NewTaskDraft {
@@ -73,6 +76,7 @@ export function CalendarComponent({
   onTaskUpdate,
   onTaskCreate,
   onBacklogToggle,
+  onOpenDailyNote,
 }: CalendarComponentProps): React.ReactElement {
   const [view, setView] = useState<CalendarViewMode>(initialView);
   const [date, setDate] = useState<Date>(() => new Date());
@@ -82,11 +86,21 @@ export function CalendarComponent({
   const [backlogOpen, setBacklogOpen] = useState(initialBacklogOpen);
   const [filter, setFilter] = useState<CalendarFilter>({ ...EMPTY_FILTER, showCompleted });
 
+  // Repetitions are generated for display only; nothing is written back.
+  const expanded = useMemo(() => {
+    const today = new Date();
+    return expandRecurringTasks(
+      tasks,
+      formatIsoDate(addDays(today, -90)),
+      formatIsoDate(addDays(today, 400))
+    );
+  }, [tasks]);
+
   // Filtering happens here rather than at load time, so toggling a tag is
   // instant instead of a round trip through the vault.
   const visible = useMemo(
-    () => tasks.filter((task) => matchesFilter(task, filter)),
-    [tasks, filter]
+    () => expanded.filter((task) => matchesFilter(task, filter)),
+    [expanded, filter]
   );
 
   const availableTags = useMemo(() => {
@@ -99,7 +113,7 @@ export function CalendarComponent({
   const dueIndex = useMemo(() => buildDueIndex(visible), [visible]);
   const eventIndex = useMemo(() => buildEventIndex(events), [events]);
   const backlog = useMemo(() => backlogTasks(visible), [visible]);
-  const byId = useMemo(() => new Map(tasks.map((task) => [task.id, task])), [tasks]);
+  const byId = useMemo(() => new Map(expanded.map((task) => [task.id, task])), [expanded]);
 
   const holidays = useMemo(() => {
     const year = date.getFullYear();
@@ -141,7 +155,8 @@ export function CalendarComponent({
   const moveTask = useCallback(
     (taskId: string, iso: string, startMinutes?: number) => {
       const task = byId.get(taskId);
-      if (!task) return;
+      // A generated repetition has no line in any file to write to.
+      if (!task || task.virtualOf) return;
 
       const update: TaskUpdate = {};
       if (task.date !== iso) update.date = iso;
@@ -164,7 +179,10 @@ export function CalendarComponent({
   );
 
   const toggleComplete = useCallback(
-    (task: KanbanTask) => onTaskUpdate(task, { completed: !task.completed }),
+    (task: KanbanTask) => {
+      if (task.virtualOf) return;
+      onTaskUpdate(task, { completed: !task.completed });
+    },
     [onTaskUpdate]
   );
 
@@ -255,6 +273,7 @@ export function CalendarComponent({
             onCreateTask={openCreate}
             onMoveTask={moveTask}
             onShowDay={setDayDetail}
+            onOpenDailyNote={onOpenDailyNote}
           />
         )}
         {view === 'year' && (

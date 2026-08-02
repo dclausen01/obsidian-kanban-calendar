@@ -914,3 +914,25 @@
     width: 100%;
   }
 }
+
+/* A generated repetition of a recurring card: visible, but not editable. */
+.kanban-calendar-task.is-virtual {
+  opacity: 0.75;
+  border-left-style: dotted;
+  cursor: default;
+}
+
+.kanban-calendar-day-number.is-link {
+  padding: 0;
+  border: none;
+  background: transparent;
+  box-shadow: none;
+  color: inherit;
+  font-size: inherit;
+  cursor: pointer;
+}
+
+.kanban-calendar-day-number.is-link:hover {
+  color: var(--text-accent);
+  text-decoration: underline;
+}

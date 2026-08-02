@@ -30,6 +30,7 @@ export interface MonthViewProps {
   onCreateTask(iso: string): void;
   onMoveTask(taskId: string, iso: string): void;
   onShowDay(iso: string): void;
+  onOpenDailyNote?(iso: string): void;
 }
 
 export function MonthView({
@@ -45,6 +46,7 @@ export function MonthView({
   onCreateTask,
   onMoveTask,
   onShowDay,
+  onOpenDailyNote,
 }: MonthViewProps): React.ReactElement {
   const days = monthGrid(date);
 
@@ -73,6 +75,7 @@ export function MonthView({
             onCreateTask={onCreateTask}
             onMoveTask={onMoveTask}
             onShowDay={onShowDay}
+            onOpenDailyNote={onOpenDailyNote}
           />
         ))}
       </div>
@@ -93,6 +96,7 @@ function MonthCell({
   onCreateTask,
   onMoveTask,
   onShowDay,
+  onOpenDailyNote,
 }: {
   day: GridDay;
   tasks: readonly KanbanTask[];
@@ -106,6 +110,7 @@ function MonthCell({
   onCreateTask(iso: string): void;
   onMoveTask(taskId: string, iso: string): void;
   onShowDay(iso: string): void;
+  onOpenDailyNote?(iso: string): void;
 }): React.ReactElement {
   const drop = useDropTarget((taskId) => onMoveTask(taskId, day.iso));
   const workload = dayWorkload(tasks, workloadBudgetMinutes, defaultTaskMinutes);
@@ -127,7 +132,18 @@ function MonthCell({
   return (
     <div className={classes} {...drop.handlers}>
       <div className="kanban-calendar-day-head" title={holiday}>
-        <span className="kanban-calendar-day-number">{day.date.getDate()}</span>
+        {onOpenDailyNote ? (
+          <button
+            type="button"
+            className="kanban-calendar-day-number is-link"
+            title="Tagesnotiz öffnen"
+            onClick={() => onOpenDailyNote(day.iso)}
+          >
+            {day.date.getDate()}
+          </button>
+        ) : (
+          <span className="kanban-calendar-day-number">{day.date.getDate()}</span>
+        )}
         {holiday && <span className="kanban-calendar-holiday-label">{holiday}</span>}
         <button
           type="button"

@@ -4,6 +4,7 @@ import { createRoot, type Root } from 'react-dom/client';
 
 import { addDays } from '../calendar/date-utils';
 import type { OverlayEvent } from '../calendar/event-index';
+import { tasksToIcs } from '../ics/ics-export';
 import { IcsService } from '../ics/ics-source';
 import { debug, reportError } from '../log';
 import { filterTasks } from '../parser/kanban-parser';
@@ -17,6 +18,7 @@ import {
 import { formatIsoDate } from '../syntax';
 import type { KanbanTask } from '../types';
 import { CalendarComponent } from './calendar-component';
+import { openDailyNote } from './daily-notes';
 import type KanbanCalendarPlugin from '../main';
 
 export const VIEW_TYPE_KANBAN_CALENDAR = 'kanban-calendar-view';
@@ -228,6 +230,9 @@ export class KanbanCalendarView extends ItemView {
         onOpenLinkedNote: (noteName: string) => {
           void this.openLinkedNote(noteName);
         },
+        onOpenDailyNote: (iso: string) => {
+          void openDailyNote(this.app, iso);
+        },
         onTaskUpdate: async (task: KanbanTask, update: TaskUpdate) => {
           const result = await this.repository.update(task, update);
           this.notifyFailure(result);
@@ -248,6 +253,26 @@ export class KanbanCalendarView extends ItemView {
         },
       })
     );
+  }
+
+  /**
+   * Writes the scheduled tasks to an ICS file in the vault, so a phone's
+   * calendar app can subscribe to what lives in the board.
+   */
+  async exportIcs(path: string): Promise<string> {
+    const target = path.endsWith('.ics') ? path : `${path}.ics`;
+    const content = tasksToIcs(this.tasks, {
+      calendarName: 'Obsidian Kanban',
+      defaultDurationMinutes: this.plugin.settings.defaultTaskMinutes,
+    });
+
+    const existing = this.app.vault.getAbstractFileByPath(target);
+    if (existing instanceof TFile) {
+      await this.app.vault.modify(existing, content);
+    } else {
+      await this.app.vault.create(target, content);
+    }
+    return target;
   }
 
   private async openTaskSource(task: KanbanTask): Promise<void> {

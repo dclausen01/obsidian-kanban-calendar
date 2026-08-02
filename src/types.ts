@@ -53,6 +53,12 @@ export interface KanbanTask {
   parentId?: string;
   /** Subtask tally of a card. `total` is 0 when there are none. */
   progress: TaskProgress;
+  /**
+   * Set on the generated repetitions of a recurring card, pointing at the id of
+   * the card in the file. Virtual tasks are display-only: there is no line to
+   * write an edit back to.
+   */
+  virtualOf?: string;
 }
 
 export interface TaskColorConfig {
@@ -91,6 +97,8 @@ export interface KanbanCalendarSettings {
   icsSources: IcsSourceConfig[];
   /** How long a fetched calendar stays fresh. */
   icsRefreshMinutes: number;
+  /** Vault path the ICS export command writes to. */
+  icsExportPath: string;
   taskColors: TaskColorConfig[];
   openLocation: 'sidebar' | 'tab';
   /** Empty means: every list is included. */
@@ -113,6 +121,7 @@ export const DEFAULT_SETTINGS: KanbanCalendarSettings = {
   defaultTaskMinutes: 30,
   icsSources: [],
   icsRefreshMinutes: 60,
+  icsExportPath: 'kanban-kalender.ics',
   taskColors: [
     { status: 'completed', color: '#4caf50' },
     { status: 'in-progress', color: '#2196f3' },
