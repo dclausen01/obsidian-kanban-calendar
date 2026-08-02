@@ -459,6 +459,57 @@
   text-overflow: ellipsis;
 }
 
+/* ------------------------------------------------- subscribed calendars - */
+
+/*
+ * Fixed appointments sit behind the tasks: they are context for planning, not
+ * something to act on, so they are muted and not interactive.
+ */
+.kanban-calendar-event {
+  position: absolute;
+  left: 0;
+  right: 0;
+  z-index: 0;
+  display: flex;
+  gap: var(--size-2-1);
+  overflow: hidden;
+  padding: 0 var(--size-2-2);
+  border-left: 3px solid var(--text-muted);
+  border-radius: var(--radius-s);
+  background-color: var(--background-modifier-border);
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+  line-height: 1.2;
+  pointer-events: none;
+}
+
+.kanban-calendar-event.is-compact,
+.kanban-calendar-event.is-allday {
+  position: static;
+  white-space: nowrap;
+  pointer-events: auto;
+}
+
+.kanban-calendar-event-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.kanban-calendar-event-source {
+  margin-left: auto;
+  opacity: 0.7;
+  flex-shrink: 0;
+}
+
+.kanban-calendar-day-events {
+  margin-bottom: var(--size-4-2);
+}
+
+/* Task blocks always sit above the appointment layer. */
+.kanban-calendar-block {
+  z-index: 1;
+}
+
 /* ------------------------------------------------------------- year view - */
 
 .kanban-calendar-year {

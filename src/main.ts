@@ -31,6 +31,14 @@ export default class KanbanCalendarPlugin extends Plugin {
       },
     });
 
+    this.addCommand({
+      id: 'refresh-kanban-calendar',
+      name: 'Abonnierte Kalender neu laden',
+      callback: () => {
+        void this.refreshOverlays();
+      },
+    });
+
     this.addSettingTab(new KanbanCalendarSettingTab(this.app, this));
   }
 
@@ -58,6 +66,14 @@ export default class KanbanCalendarPlugin extends Plugin {
     for (const leaf of this.app.workspace.getLeavesOfType(VIEW_TYPE_KANBAN_CALENDAR)) {
       const view = leaf.view;
       if (view instanceof KanbanCalendarView) await view.reloadFromSettings();
+    }
+  }
+
+  /** Forces a network refresh of the subscribed calendars in every view. */
+  async refreshOverlays(): Promise<void> {
+    for (const leaf of this.app.workspace.getLeavesOfType(VIEW_TYPE_KANBAN_CALENDAR)) {
+      const view = leaf.view;
+      if (view instanceof KanbanCalendarView) await view.refreshOverlay();
     }
   }
 
@@ -172,6 +188,104 @@ class KanbanCalendarSettingTab extends PluginSettingTab {
 
     this.displayLaneFilter(containerEl);
     this.displayTaskColors(containerEl);
+    this.displayIcsSources(containerEl);
+  }
+
+  private displayIcsSources(containerEl: HTMLElement): void {
+    new Setting(containerEl).setName('Abonnierte Kalender').setHeading();
+    containerEl.createEl('p', {
+      text:
+        'Nur lesend: Termine aus diesen Kalendern erscheinen als Hintergrund im Wochen- und ' +
+        'Monatsraster, damit man Aufgaben in die freien Lücken plant. Es wird nichts zurückgeschrieben.',
+      cls: 'setting-item-description',
+    });
+
+    this.plugin.settings.icsSources.forEach((source, index) => {
+      new Setting(containerEl)
+        .setName(`Kalender ${index + 1}`)
+        .addText((text) =>
+          text
+            .setPlaceholder('Name')
+            .setValue(source.name)
+            .onChange(async (value) => {
+              this.plugin.settings.icsSources[index].name = value;
+              await this.commit(false);
+            })
+        )
+        .addText((text) =>
+          text
+            .setPlaceholder('https://… oder webcal://…')
+            .setValue(source.url)
+            .onChange(async (value) => {
+              this.plugin.settings.icsSources[index].url = value.trim();
+              await this.commit();
+            })
+        )
+        .addColorPicker((picker) =>
+          picker.setValue(source.color).onChange(async (value) => {
+            this.plugin.settings.icsSources[index].color = value;
+            await this.commit(false);
+          })
+        )
+        .addToggle((toggle) =>
+          toggle
+            .setTooltip('Aktiv')
+            .setValue(source.enabled)
+            .onChange(async (value) => {
+              this.plugin.settings.icsSources[index].enabled = value;
+              await this.commit();
+            })
+        )
+        .addExtraButton((button) =>
+          button
+            .setIcon('trash-2')
+            .setTooltip('Kalender entfernen')
+            .onClick(async () => {
+              this.plugin.settings.icsSources.splice(index, 1);
+              await this.commit();
+              this.display();
+            })
+        );
+    });
+
+    new Setting(containerEl)
+      .addButton((button) =>
+        button
+          .setButtonText('Kalender hinzufügen')
+          .setCta()
+          .onClick(async () => {
+            this.plugin.settings.icsSources.push({
+              name: '',
+              url: '',
+              color: '#7e57c2',
+              enabled: true,
+            });
+            await this.commit(false);
+            this.display();
+          })
+      )
+      .addButton((button) =>
+        button.setButtonText('Jetzt neu laden').onClick(async () => {
+          await this.plugin.refreshOverlays();
+          new Notice('Kalender werden neu geladen.');
+        })
+      );
+
+    new Setting(containerEl)
+      .setName('Aktualisierungsintervall')
+      .setDesc('Wie lange ein abgerufener Kalender als aktuell gilt (Minuten).')
+      .addText((text) =>
+        text
+          .setPlaceholder('60')
+          .setValue(String(this.plugin.settings.icsRefreshMinutes))
+          .onChange(async (value) => {
+            const minutes = Number(value);
+            if (Number.isFinite(minutes) && minutes >= 1) {
+              this.plugin.settings.icsRefreshMinutes = Math.round(minutes);
+              await this.commit(false);
+            }
+          })
+      );
   }
 
   private displayLaneFilter(containerEl: HTMLElement): void {

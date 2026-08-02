@@ -1,6 +1,7 @@
 import React, { useCallback, useMemo, useState } from 'react';
 
 import { shiftMonth, shiftYear, addDays } from '../calendar/date-utils';
+import { buildEventIndex, eventsOn, type OverlayEvent } from '../calendar/event-index';
 import { backlogTasks, buildTaskIndex, tasksOn } from '../calendar/task-index';
 import type { NewTaskOptions, TaskUpdate } from '../parser/task-writer';
 import { minutesToTime, timeToMinutes } from '../syntax';
@@ -16,6 +17,8 @@ import { YearView } from './components/YearView';
 
 export interface CalendarComponentProps {
   tasks: readonly KanbanTask[];
+  /** Occurrences from the subscribed read-only calendars. */
+  events?: readonly OverlayEvent[];
   taskColors: readonly TaskColorConfig[];
   initialView: CalendarViewMode;
   /** Lane names offered in the create dialog. */
@@ -44,6 +47,7 @@ interface NewTaskDraft {
  */
 export function CalendarComponent({
   tasks,
+  events = [],
   taskColors,
   initialView,
   lanes = [],
@@ -62,6 +66,7 @@ export function CalendarComponent({
   const [backlogOpen, setBacklogOpen] = useState(initialBacklogOpen);
 
   const index = useMemo(() => buildTaskIndex(tasks), [tasks]);
+  const eventIndex = useMemo(() => buildEventIndex(events), [events]);
   const backlog = useMemo(() => backlogTasks(tasks), [tasks]);
   const byId = useMemo(() => new Map(tasks.map((task) => [task.id, task])), [tasks]);
 
@@ -173,6 +178,7 @@ export function CalendarComponent({
           <WeekView
             date={date}
             index={index}
+            events={eventIndex}
             colors={taskColors}
             onSelectTask={(task) => setSelectedTaskId(task.id)}
             onCreateTask={openCreate}
@@ -183,6 +189,7 @@ export function CalendarComponent({
           <MonthView
             date={date}
             index={index}
+            events={eventIndex}
             colors={taskColors}
             onSelectTask={(task) => setSelectedTaskId(task.id)}
             onCreateTask={openCreate}
@@ -227,6 +234,7 @@ export function CalendarComponent({
         <DayTasksModal
           iso={dayDetail}
           tasks={tasksOn(index, dayDetail)}
+          events={eventsOn(eventIndex, dayDetail)}
           colors={taskColors}
           onClose={() => setDayDetail(null)}
           onSelectTask={(task) => {

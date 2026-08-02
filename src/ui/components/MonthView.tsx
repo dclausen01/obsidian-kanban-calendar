@@ -1,6 +1,7 @@
 import React from 'react';
 
 import { monthGrid, type GridDay } from '../../calendar/date-utils';
+import { eventsOn, type EventIndex, type OverlayEvent } from '../../calendar/event-index';
 import { tasksOn, type TaskIndex } from '../../calendar/task-index';
 import type { KanbanTask, TaskColorConfig } from '../../types';
 import { useDropTarget } from '../use-drop-target';
@@ -8,12 +9,15 @@ import { TaskChip } from './TaskChip';
 
 /** Chips that fit a month cell before it needs a "more" affordance. */
 const VISIBLE_PER_CELL = 3;
+/** Fixed appointments never crowd out the tasks; a couple are enough for context. */
+const VISIBLE_EVENTS_PER_CELL = 2;
 
 const WEEKDAY_LABELS = ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'];
 
 export interface MonthViewProps {
   date: Date;
   index: TaskIndex;
+  events: EventIndex;
   colors: readonly TaskColorConfig[];
   onSelectTask(task: KanbanTask): void;
   onCreateTask(iso: string): void;
@@ -24,6 +28,7 @@ export interface MonthViewProps {
 export function MonthView({
   date,
   index,
+  events,
   colors,
   onSelectTask,
   onCreateTask,
@@ -47,6 +52,7 @@ export function MonthView({
             key={day.iso}
             day={day}
             tasks={tasksOn(index, day.iso)}
+            events={eventsOn(events, day.iso)}
             colors={colors}
             onSelectTask={onSelectTask}
             onCreateTask={onCreateTask}
@@ -62,6 +68,7 @@ export function MonthView({
 function MonthCell({
   day,
   tasks,
+  events,
   colors,
   onSelectTask,
   onCreateTask,
@@ -70,6 +77,7 @@ function MonthCell({
 }: {
   day: GridDay;
   tasks: readonly KanbanTask[];
+  events: readonly OverlayEvent[];
   colors: readonly TaskColorConfig[];
   onSelectTask(task: KanbanTask): void;
   onCreateTask(iso: string): void;
@@ -77,7 +85,9 @@ function MonthCell({
   onShowDay(iso: string): void;
 }): React.ReactElement {
   const drop = useDropTarget((taskId) => onMoveTask(taskId, day.iso));
-  const hidden = tasks.length - VISIBLE_PER_CELL;
+  const hidden =
+    Math.max(0, tasks.length - VISIBLE_PER_CELL) +
+    Math.max(0, events.length - VISIBLE_EVENTS_PER_CELL);
 
   const classes = [
     'kanban-calendar-day',
@@ -104,6 +114,17 @@ function MonthCell({
       </div>
 
       <div className="kanban-calendar-day-tasks">
+        {events.slice(0, VISIBLE_EVENTS_PER_CELL).map((event) => (
+          <div
+            key={event.uid}
+            className="kanban-calendar-event is-compact"
+            style={{ borderColor: event.color }}
+            title={`${event.time ? `${event.time.start} ` : ''}${event.title} · ${event.sourceName}`}
+          >
+            {event.time && <span className="kanban-calendar-task-time">{event.time.start}</span>}
+            <span className="kanban-calendar-event-title">{event.title}</span>
+          </div>
+        ))}
         {tasks.slice(0, VISIBLE_PER_CELL).map((task) => (
           <TaskChip key={task.id} task={task} colors={colors} compact onSelect={onSelectTask} />
         ))}

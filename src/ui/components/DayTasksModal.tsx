@@ -1,6 +1,7 @@
 import React from 'react';
 
-import { parseIsoDate } from '../../syntax';
+import type { OverlayEvent } from '../../calendar/event-index';
+import { displayTime, parseIsoDate } from '../../syntax';
 import type { KanbanTask, TaskColorConfig } from '../../types';
 import { Modal } from './Modal';
 import { TaskChip } from './TaskChip';
@@ -8,6 +9,7 @@ import { TaskChip } from './TaskChip';
 export interface DayTasksModalProps {
   iso: string;
   tasks: readonly KanbanTask[];
+  events: readonly OverlayEvent[];
   colors: readonly TaskColorConfig[];
   onClose(): void;
   onSelectTask(task: KanbanTask): void;
@@ -25,6 +27,7 @@ export interface DayTasksModalProps {
 export function DayTasksModal({
   iso,
   tasks,
+  events,
   colors,
   onClose,
   onSelectTask,
@@ -58,6 +61,24 @@ export function DayTasksModal({
         </button>
       }
     >
+      {events.length > 0 && (
+        <div className="kanban-calendar-day-list kanban-calendar-day-events">
+          {events.map((event) => (
+            <div
+              key={event.uid}
+              className="kanban-calendar-event"
+              style={{ borderColor: event.color }}
+            >
+              {event.time && (
+                <span className="kanban-calendar-task-time">{displayTime(event.time)}</span>
+              )}
+              <span className="kanban-calendar-event-title">{event.title}</span>
+              <span className="kanban-calendar-event-source">{event.sourceName}</span>
+            </div>
+          ))}
+        </div>
+      )}
+
       {tasks.length === 0 ? (
         <p className="kanban-calendar-empty">Keine Aufgaben an diesem Tag.</p>
       ) : (

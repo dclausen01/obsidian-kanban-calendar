@@ -2,6 +2,9 @@ import { debounce, ItemView, Notice, TFile, WorkspaceLeaf } from 'obsidian';
 import React from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 
+import { addDays } from '../calendar/date-utils';
+import type { OverlayEvent } from '../calendar/event-index';
+import { IcsService } from '../ics/ics-source';
 import { debug, reportError } from '../log';
 import { filterTasks } from '../parser/kanban-parser';
 import {
@@ -11,6 +14,7 @@ import {
   type WriteFailure,
   type WriteResult,
 } from '../parser/task-repository';
+import { formatIsoDate } from '../syntax';
 import type { KanbanTask } from '../types';
 import { CalendarComponent } from './calendar-component';
 import type KanbanCalendarPlugin from '../main';
@@ -19,6 +23,13 @@ export const VIEW_TYPE_KANBAN_CALENDAR = 'kanban-calendar-view';
 
 /** Vault events arrive per keystroke-ish; coalesce them into one reload. */
 const RELOAD_DELAY_MS = 400;
+
+/**
+ * How far around today subscribed calendars are expanded. Wide enough to plan
+ * a school year backwards, narrow enough that a weekly rule stays cheap.
+ */
+const OVERLAY_DAYS_BACK = 60;
+const OVERLAY_DAYS_AHEAD = 400;
 
 const WRITE_FAILURE_MESSAGE: Record<WriteFailure, string> = {
   'not-found': 'Aufgabe wurde in der Datei nicht gefunden — wurde sie inzwischen geändert?',
@@ -31,8 +42,10 @@ export class KanbanCalendarView extends ItemView {
   private root: Root | null = null;
   private readonly repository: TaskRepository;
   private readonly plugin: KanbanCalendarPlugin;
+  private readonly ics = new IcsService();
   private tasks: KanbanTask[] = [];
   private lanes: string[] = [];
+  private events: OverlayEvent[] = [];
 
   constructor(leaf: WorkspaceLeaf, plugin: KanbanCalendarPlugin) {
     super(leaf);
@@ -64,6 +77,10 @@ export class KanbanCalendarView extends ItemView {
     this.render();
 
     this.registerVaultEvents();
+
+    // Calendars load after the first paint: the tasks are local and instant,
+    // the network is neither.
+    void this.loadOverlay().then(() => this.render());
   }
 
   async onClose(): Promise<void> {
@@ -135,16 +152,48 @@ export class KanbanCalendarView extends ItemView {
     }
   }
 
+  /** Fetches the subscribed calendars, honouring the cache TTL. */
+  private async loadOverlay(): Promise<void> {
+    const settings = this.plugin.settings;
+    if (settings.icsSources.length === 0) {
+      this.events = [];
+      return;
+    }
+
+    const today = new Date();
+    const { events, failed } = await this.ics.load(
+      settings.icsSources,
+      formatIsoDate(addDays(today, -OVERLAY_DAYS_BACK)),
+      formatIsoDate(addDays(today, OVERLAY_DAYS_AHEAD)),
+      settings.icsRefreshMinutes
+    );
+
+    this.events = events;
+    if (failed.length > 0) {
+      new Notice(`Kalender nicht erreichbar: ${failed.join(', ')}`);
+    }
+    debug('overlay events', events.length);
+  }
+
   /** Re-reads everything the cache does not already hold and re-renders. */
   async refresh(): Promise<void> {
     await this.loadTasks();
     this.render();
   }
 
+  /** Forces a network refresh of the subscribed calendars. */
+  async refreshOverlay(): Promise<void> {
+    this.ics.invalidate();
+    await this.loadOverlay();
+    this.render();
+  }
+
   /** Called by the settings tab when a setting invalidates the parsed data. */
   async reloadFromSettings(): Promise<void> {
     this.repository.invalidate();
-    await this.refresh();
+    await this.loadTasks();
+    await this.loadOverlay();
+    this.render();
   }
 
   private notifyFailure(result: WriteResult): void {
@@ -159,6 +208,7 @@ export class KanbanCalendarView extends ItemView {
     this.root.render(
       React.createElement(CalendarComponent, {
         tasks: this.tasks,
+        events: this.events,
         taskColors: settings.taskColors,
         initialView: settings.calendarView,
         lanes: this.lanes,

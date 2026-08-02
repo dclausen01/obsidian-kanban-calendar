@@ -62,6 +62,15 @@ export interface TaskColorConfig {
 
 export type CalendarViewMode = 'week' | 'month' | 'year';
 
+/** A subscribed read-only calendar shown behind the tasks. */
+export interface IcsSourceConfig {
+  name: string;
+  /** `https://` or `webcal://`. */
+  url: string;
+  color: string;
+  enabled: boolean;
+}
+
 export interface KanbanCalendarSettings {
   /** Empty means: scan every markdown file in the vault. */
   defaultKanbanBoard: string;
@@ -71,6 +80,10 @@ export interface KanbanCalendarSettings {
   showSubtasks: boolean;
   /** Whether the backlog panel is open, remembered across sessions. */
   showBacklog: boolean;
+  /** Read-only calendars drawn behind the tasks. */
+  icsSources: IcsSourceConfig[];
+  /** How long a fetched calendar stays fresh. */
+  icsRefreshMinutes: number;
   taskColors: TaskColorConfig[];
   openLocation: 'sidebar' | 'tab';
   /** Empty means: every list is included. */
@@ -88,6 +101,8 @@ export const DEFAULT_SETTINGS: KanbanCalendarSettings = {
   showCompletedTasks: true,
   showSubtasks: false,
   showBacklog: false,
+  icsSources: [],
+  icsRefreshMinutes: 60,
   taskColors: [
     { status: 'completed', color: '#4caf50' },
     { status: 'in-progress', color: '#2196f3' },

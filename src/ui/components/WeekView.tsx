@@ -1,6 +1,7 @@
 import React, { useMemo, useRef } from 'react';
 
 import { weekDays, type GridDay } from '../../calendar/date-utils';
+import { eventsOn, type EventIndex, type OverlayEvent } from '../../calendar/event-index';
 import { layoutBlocks, spanningHours, type TimeBlock } from '../../calendar/layout';
 import { tasksOn, type TaskIndex } from '../../calendar/task-index';
 import { displayTime, minutesToTime, timeToMinutes } from '../../syntax';
@@ -21,6 +22,7 @@ const DEFAULT_TO_HOUR = 18;
 export interface WeekViewProps {
   date: Date;
   index: TaskIndex;
+  events: EventIndex;
   colors: readonly TaskColorConfig[];
   onSelectTask(task: KanbanTask): void;
   onCreateTask(iso: string, time?: string): void;
@@ -54,6 +56,13 @@ function splitByTime(tasks: readonly KanbanTask[]): {
   return { timed, allDay };
 }
 
+/** Time block for a subscribed calendar entry. */
+function eventBlock(event: OverlayEvent): TimeBlock {
+  const startMin = timeToMinutes(event.time!.start);
+  const endMin = event.time!.end ? timeToMinutes(event.time!.end) : startMin + 60;
+  return { startMin, endMin: Math.max(endMin, startMin + 15) };
+}
+
 /**
  * The week as a real time grid.
  *
@@ -65,22 +74,33 @@ function splitByTime(tasks: readonly KanbanTask[]): {
 export function WeekView({
   date,
   index,
+  events,
   colors,
   onSelectTask,
   onCreateTask,
   onMoveTask,
 }: WeekViewProps): React.ReactElement {
   const days = weekDays(date);
+  const weekKey = days.map((day) => day.iso).join();
 
   const perDay = useMemo(
-    () => days.map((day) => ({ day, ...splitByTime(tasksOn(index, day.iso)) })),
-    // `days` is derived from `date`; rebuilding on the ISO keys keeps this
-    // stable across renders that did not change the week.
-    [days.map((day) => day.iso).join(), index]
+    () =>
+      days.map((day) => ({
+        day,
+        ...splitByTime(tasksOn(index, day.iso)),
+        events: eventsOn(events, day.iso),
+      })),
+    // `days` is derived from `date`; keying on the ISO span keeps this stable
+    // across renders that did not change the week.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [weekKey, index, events]
   );
 
   const { fromHour, toHour } = spanningHours(
-    perDay.flatMap((entry) => entry.timed.map((timed) => timed.block)),
+    [
+      ...perDay.flatMap((entry) => entry.timed.map((timed) => timed.block)),
+      ...perDay.flatMap((entry) => entry.events.filter((event) => event.time).map(eventBlock)),
+    ],
     DEFAULT_FROM_HOUR,
     DEFAULT_TO_HOUR
   );
@@ -117,11 +137,12 @@ export function WeekView({
 
       <div className="kanban-calendar-allday">
         <div className="kanban-calendar-gutter">ganztägig</div>
-        {perDay.map(({ day, allDay }) => (
+        {perDay.map((entry) => (
           <AllDayCell
-            key={day.iso}
-            day={day}
-            tasks={allDay}
+            key={entry.day.iso}
+            day={entry.day}
+            tasks={entry.allDay}
+            events={entry.events.filter((event) => !event.time)}
             colors={colors}
             onSelectTask={onSelectTask}
             onMoveTask={onMoveTask}
@@ -138,11 +159,12 @@ export function WeekView({
           ))}
         </div>
 
-        {perDay.map(({ day, timed }) => (
+        {perDay.map((entry) => (
           <DayColumn
-            key={day.iso}
-            day={day}
-            entries={timed}
+            key={entry.day.iso}
+            day={entry.day}
+            entries={entry.timed}
+            events={entry.events.filter((event) => event.time)}
             colors={colors}
             fromHour={fromHour}
             hours={hours.length}
@@ -159,12 +181,14 @@ export function WeekView({
 function AllDayCell({
   day,
   tasks,
+  events,
   colors,
   onSelectTask,
   onMoveTask,
 }: {
   day: GridDay;
   tasks: readonly KanbanTask[];
+  events: readonly OverlayEvent[];
   colors: readonly TaskColorConfig[];
   onSelectTask(task: KanbanTask): void;
   onMoveTask(taskId: string, iso: string, startMinutes?: number): void;
@@ -178,6 +202,16 @@ function AllDayCell({
       }`}
       {...drop.handlers}
     >
+      {events.map((event) => (
+        <div
+          key={event.uid}
+          className="kanban-calendar-event is-allday"
+          style={{ borderColor: event.color }}
+          title={`${event.title} · ${event.sourceName}`}
+        >
+          {event.title}
+        </div>
+      ))}
       {tasks.map((task) => (
         <AllDayChip key={task.id} task={task} colors={colors} onSelect={onSelectTask} />
       ))}
@@ -215,6 +249,7 @@ function AllDayChip({
 function DayColumn({
   day,
   entries,
+  events,
   colors,
   fromHour,
   hours,
@@ -224,6 +259,7 @@ function DayColumn({
 }: {
   day: GridDay;
   entries: TimedEntry[];
+  events: readonly OverlayEvent[];
   colors: readonly TaskColorConfig[];
   fromHour: number;
   hours: number;
@@ -265,6 +301,37 @@ function DayColumn({
       {Array.from({ length: hours }, (_, offset) => (
         <div key={offset} className="kanban-calendar-hour-line" style={{ height: HOUR_HEIGHT }} />
       ))}
+
+      {/*
+        Fixed appointments sit behind the tasks at full width. Seeing the
+        occupied part of the day is the whole point of the overlay, so they
+        must not compete with the tasks for horizontal space.
+      */}
+      {events.map((event) => {
+        const block = eventBlock(event);
+        return (
+          <div
+            key={event.uid}
+            className="kanban-calendar-event"
+            style={{
+              top: ((block.startMin - fromHour * 60) / 60) * HOUR_HEIGHT,
+              height: Math.max(((block.endMin - block.startMin) / 60) * HOUR_HEIGHT, 14),
+              borderColor: event.color,
+              backgroundColor: `color-mix(in srgb, ${event.color} 18%, transparent)`,
+            }}
+            title={[
+              event.title,
+              event.location,
+              event.sourceName,
+              event.approximateZone ? 'Zeitzone angenommen' : null,
+            ]
+              .filter(Boolean)
+              .join(' · ')}
+          >
+            <span className="kanban-calendar-event-title">{event.title}</span>
+          </div>
+        );
+      })}
 
       {entries.map((entry, position) => (
         <TimeBlockChip
