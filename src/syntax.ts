@@ -69,6 +69,16 @@ const TIME_PATTERN = /@@\{?(\d{1,2}:\d{2})(?:\s*-\s*(\d{1,2}:\d{2}))?\}?/;
  */
 const TAG_PATTERN = /(?<![^\s(\[>])#([\p{L}_][\p{L}\p{N}_/-]*)/gu;
 
+/**
+ * Any of the three marker kinds, in one pass, so that a card line can be split
+ * into "what the user typed" and "what the plugin manages". The alternation is
+ * ordered: an attribute is tried before a time marker, which is why the
+ * attribute branch's `(?<!@)` matters — without it `@@{14:30}` would be read as
+ * an attribute named nothing with the value `14:30`.
+ */
+const MARKER_PATTERN =
+  /(?<!@)@\p{L}*\{[^}]*\}|@@\{?\d{1,2}:\d{2}(?:\s*-\s*\d{1,2}:\d{2})?\}?|(?<![^\s(\[>])#[\p{L}_][\p{L}\p{N}_/-]*/gu;
+
 const WIKILINK_PATTERN = /\[\[([^[\]|]+)(?:\|([^[\]]+))?\]\]/g;
 const MARKDOWN_LINK_PATTERN = /\[([^[\]]*)\]\(([^()\s]+)\)/g;
 const CHECKBOX_PATTERN = /^(\s*)[-*+]\s+\[([ xX/])\]\s?/;
@@ -162,6 +172,19 @@ export function findAttributes(text: string): Attributes {
   return attributes;
 }
 
+/** `true` if `text` carries the given attribute. */
+export function hasAttribute(text: string, key: AttributeKey): boolean {
+  for (const match of text.matchAll(ATTRIBUTE_PATTERN)) {
+    if (ATTRIBUTE_ALIASES[match[1].toLowerCase()] === key) return true;
+  }
+  return false;
+}
+
+/** `true` if `text` carries a `@@…` time marker. */
+export function hasTime(text: string): boolean {
+  return TIME_PATTERN.test(text);
+}
+
 /** Extracts the first `@@…` time marker in `text`. */
 export function findTime(text: string): TimeSpan | null {
   const match = text.match(TIME_PATTERN);
@@ -229,6 +252,26 @@ export function cleanDescription(text: string): string {
     .trim();
 }
 
+/**
+ * Splits card text into the part the user wrote and the markers the plugin
+ * manages.
+ *
+ * `title` keeps wikilinks and emphasis intact — unlike
+ * {@link cleanDescription}, which is for display only. Editing a card title
+ * therefore round-trips without destroying `[[links]]`.
+ */
+export function splitMarkers(text: string): { title: string; markers: string[] } {
+  const markers: string[] = [];
+  const title = text
+    .replace(MARKER_PATTERN, (match) => {
+      markers.push(match);
+      return '';
+    })
+    .replace(/\s{2,}/g, ' ')
+    .trim();
+  return { title, markers };
+}
+
 /** Canonical rendering of a date attribute, e.g. `@{2025-06-20}`. */
 export function formatAttribute(key: AttributeKey, value: string): string {
   return `@${ATTRIBUTE_CANONICAL[key]}{${value}}`;
@@ -237,6 +280,29 @@ export function formatAttribute(key: AttributeKey, value: string): string {
 /** Canonical rendering of a time marker, e.g. `@@{09:00-11:30}`. */
 export function formatTime(span: TimeSpan): string {
   return span.end ? `@@{${span.start}-${span.end}}` : `@@{${span.start}}`;
+}
+
+/**
+ * Reads what a user typed into a time field.
+ *
+ * Returns `null` for an empty field (meaning "no time") and the string
+ * `'invalid'` for anything unparseable, so the caller can tell the two apart
+ * and show an error instead of silently discarding the input.
+ */
+export function parseTimeSpan(input: string): TimeSpan | 'invalid' | null {
+  const trimmed = input.trim();
+  if (!trimmed) return null;
+
+  const match = trimmed.match(/^(\d{1,2}:\d{2})\s*(?:[-–—]\s*(\d{1,2}:\d{2}))?$/);
+  if (!match) return 'invalid';
+
+  const start = normaliseTime(match[1]);
+  if (!start) return 'invalid';
+  if (!match[2]) return { start };
+
+  const end = normaliseTime(match[2]);
+  if (!end) return 'invalid';
+  return end === start ? { start } : { start, end };
 }
 
 /** Human-readable time for the UI, e.g. `09:00–11:30`. */

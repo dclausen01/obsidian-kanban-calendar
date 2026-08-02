@@ -1,637 +1,609 @@
-/* Kanban Calendar Plugin Styles */
+/*
+ * Kanban Calendar
+ *
+ * Everything is expressed in Obsidian's own CSS variables, so the plugin
+ * follows whatever theme the user has installed instead of shipping its own
+ * palette.
+ */
 
 .kanban-calendar-view {
   height: 100%;
-  display: flex;
-  flex-direction: column;
-}
-
-.kanban-calendar-container {
-  font-family: var(--font-family);
-  color: var(--text-normal);
-  background-color: var(--background-primary);
-  border-radius: 4px;
-  border: 1px solid var(--background-modifier-border);
+  padding: 0;
   overflow: hidden;
-  width: 100%;
-  height: 100%;
-  display: flex;
-  flex-direction: column;
+  container-type: inline-size;
 }
 
-/* Header Styles */
-.kanban-calendar-header {
-  padding: 10px;
-  border-bottom: 1px solid var(--background-modifier-border);
+.kanban-calendar {
+  --kc-gutter: 52px;
+  --kc-hour-height: 44px;
+
   display: flex;
-  justify-content: space-between;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  color: var(--text-normal);
+  font-size: var(--font-ui-small);
+}
+
+.kanban-calendar-body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+/* ---------------------------------------------------------------- header - */
+
+.kanban-calendar-header {
+  display: flex;
   align-items: center;
+  justify-content: space-between;
+  gap: var(--size-4-2);
+  flex-wrap: wrap;
+  padding: var(--size-4-2);
+  border-bottom: 1px solid var(--background-modifier-border);
   background-color: var(--background-secondary);
 }
 
-.kanban-calendar-navigation {
+.kanban-calendar-nav,
+.kanban-calendar-view-switch {
   display: flex;
-  gap: 5px;
+  gap: var(--size-2-1);
 }
 
-.kanban-calendar-navigation button,
-.kanban-calendar-view-selector button {
-  background-color: var(--interactive-normal);
-  color: var(--text-normal);
-  border: none;
-  border-radius: 4px;
-  padding: 4px 8px;
+.kanban-calendar-header button {
+  padding: var(--size-2-1) var(--size-4-2);
+  font-size: var(--font-ui-smaller);
   cursor: pointer;
-  font-size: 0.9em;
 }
 
-.kanban-calendar-navigation button:hover,
-.kanban-calendar-view-selector button:hover {
-  background-color: var(--interactive-hover);
-}
-
-.kanban-calendar-view-selector button.active {
+.kanban-calendar-view-switch button.is-active {
   background-color: var(--interactive-accent);
   color: var(--text-on-accent);
 }
 
 .kanban-calendar-title {
-  font-weight: bold;
-  font-size: 1.1em;
-}
-
-.kanban-calendar-view-selector {
-  display: flex;
-  gap: 5px;
-}
-
-/* Week View Styles */
-.kanban-calendar-week-view {
-  display: flex;
   flex: 1;
-  overflow: auto;
-}
-
-.kanban-calendar-day-column {
-  flex: 1;
-  border-right: 1px solid var(--background-modifier-border);
-  min-height: 100%;
-  display: flex;
-  flex-direction: column;
-  transition: background-color 0.2s;
-}
-
-.kanban-calendar-day-column:last-child {
-  border-right: none;
-}
-
-.kanban-calendar-day-column:hover {
-  background-color: var(--background-modifier-hover);
-}
-
-.kanban-calendar-day-header {
-  padding: 8px;
+  min-width: 8em;
   text-align: center;
-  border-bottom: 1px solid var(--background-modifier-border);
-  font-weight: bold;
-  background-color: var(--background-secondary);
+  font-weight: var(--font-semibold);
 }
 
-.kanban-calendar-day-number {
-  font-size: 1.2em;
-  font-weight: bold;
-}
+/* ----------------------------------------------------------------- tasks - */
 
-.kanban-calendar-day-tasks {
-  padding: 8px;
-  overflow: auto;
-  flex: 1;
-}
-
-/* Month View Styles */
-.kanban-calendar-month-view {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-}
-
-.kanban-calendar-weekday-headers {
-  display: flex;
-  background-color: var(--background-secondary);
-}
-
-.kanban-calendar-weekday-header {
-  flex: 1;
-  text-align: center;
-  padding: 8px;
-  font-weight: bold;
-  border-right: 1px solid var(--background-modifier-border);
-}
-
-.kanban-calendar-weekday-header:last-child {
-  border-right: none;
-}
-
-.kanban-calendar-month-grid {
-  flex: 1;
-  display: grid;
-  grid-template-columns: repeat(7, 1fr);
-  grid-template-rows: repeat(6, 1fr);
-  gap: 1px;
-  background-color: var(--background-modifier-border);
-  overflow: auto;
-}
-
-.kanban-calendar-day-cell {
-  background-color: var(--background-primary);
-  padding: 8px;
-  overflow: hidden;
-  display: flex;
-  flex-direction: column;
-  min-height: 80px;
-  transition: background-color 0.2s;
-}
-
-.kanban-calendar-day-cell:hover {
-  background-color: var(--background-modifier-hover);
-}
-
-.kanban-calendar-day-cell.other-month {
-  background-color: var(--background-secondary-alt);
-  color: var(--text-muted);
-}
-
-.kanban-calendar-day-cell.today {
-  border: 2px solid var(--interactive-accent);
-}
-
-.kanban-calendar-day-cell-tasks {
-  margin-top: 4px;
-  overflow: hidden;
-  flex: 1;
-}
-
-/* Year View Styles */
-.kanban-calendar-year-view {
-  flex: 1;
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  grid-template-rows: repeat(3, 1fr);
-  gap: 10px;
-  padding: 10px;
-  overflow: auto;
-}
-
-.kanban-calendar-month-cell {
-  border: 1px solid var(--background-modifier-border);
-  border-radius: 4px;
-  padding: 15px;
-  display: flex;
-  flex-direction: column;
-  cursor: pointer;
-  transition: background-color 0.2s;
-  min-height: 100px;
-  background-color: var(--background-primary);
-}
-
-.kanban-calendar-month-cell:hover {
-  background-color: var(--background-secondary);
-}
-
-.kanban-calendar-month-header {
-  font-weight: bold;
-  margin-bottom: 8px;
-  text-align: center;
-}
-
-.kanban-calendar-month-summary {
-  flex: 1;
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  font-size: 0.9em;
-}
-
-/* Task Styles */
 .kanban-calendar-task {
-  margin: 3px 0;
-  padding: 6px;
+  display: flex;
+  align-items: baseline;
+  gap: var(--size-2-1);
+  padding: 2px var(--size-2-2);
+  border-radius: var(--radius-s);
   background-color: var(--background-secondary);
-  border-radius: 3px;
-  font-size: 0.9em;
-  overflow: hidden;
-  cursor: grab;
-  transition: background-color 0.2s, transform 0.2s;
+  border-left: 3px solid var(--interactive-accent);
+  cursor: pointer;
+  line-height: 1.35;
 }
 
-/* Custom colored tasks should not have hover effects that override the color */
-.kanban-calendar-task:not([style*="background-color"]):hover {
+.kanban-calendar-task:hover {
   background-color: var(--background-modifier-hover);
 }
 
-.kanban-calendar-task:active {
-  cursor: grabbing;
-  transform: scale(1.02);
-}
-
-.kanban-calendar-task-compact {
-  margin: 2px 0;
-  padding: 3px 6px;
-  background-color: var(--background-secondary);
-  border-radius: 3px;
-  font-size: 0.8em;
-  overflow: hidden;
-  text-overflow: ellipsis;
+.kanban-calendar-task.is-compact {
+  font-size: var(--font-ui-smaller);
+  padding: 1px var(--size-2-2);
   white-space: nowrap;
-  cursor: grab;
-  transition: background-color 0.2s, transform 0.2s;
 }
 
-/* Custom colored tasks should not have hover effects that override the color */
-.kanban-calendar-task-compact:not([style*="background-color"]):hover {
-  background-color: var(--background-modifier-hover);
-}
-
-.kanban-calendar-task-compact:active {
-  cursor: grabbing;
-  transform: scale(1.02);
-}
-
-/* Completed tasks styling - only apply default green if no custom color is set */
-.kanban-calendar-task.completed:not([style*="background-color"]),
-.kanban-calendar-task-compact.completed:not([style*="background-color"]) {
-  opacity: 0.8;
+.kanban-calendar-task.is-completed .kanban-calendar-task-description {
   text-decoration: line-through;
-  background-color: var(--color-green);
-  color: var(--text-on-accent);
-}
-
-/* For custom colored completed tasks, just apply opacity and text decoration */
-.kanban-calendar-task.completed[style*="background-color"],
-.kanban-calendar-task-compact.completed[style*="background-color"] {
-  opacity: 0.9;
-  text-decoration: line-through;
-  color: var(--text-on-accent);
-}
-
-.kanban-calendar-task-time {
-  font-weight: bold;
-  margin-right: 6px;
-  color: var(--text-accent);
+  opacity: 0.65;
 }
 
 .kanban-calendar-task-description {
-  margin: 3px 0;
-  line-height: 1.3;
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.kanban-calendar-task-time {
+  font-variant-numeric: tabular-nums;
+  font-size: var(--font-ui-smaller);
+  opacity: 0.8;
+  flex-shrink: 0;
+}
+
+.kanban-calendar-task-progress {
+  font-size: var(--font-ui-smaller);
+  opacity: 0.75;
+  flex-shrink: 0;
+}
+
+.kanban-calendar-task-checkbox {
+  margin: 0;
+  flex-shrink: 0;
 }
 
 .kanban-calendar-task-tags {
   display: flex;
+  gap: var(--size-2-1);
   flex-wrap: wrap;
-  gap: 3px;
-  margin-top: 4px;
 }
 
 .kanban-calendar-tag {
-  padding: 1px 4px;
-  border-radius: 3px;
-  font-size: 0.75em;
-  color: white;
-  background-color: var(--text-accent);
+  padding: 0 var(--size-2-1);
+  border-radius: var(--radius-s);
+  background-color: var(--background-modifier-border);
+  color: var(--text-on-accent);
+  font-size: var(--font-ui-smaller);
+  white-space: nowrap;
 }
 
-.kanban-calendar-more-tasks {
-  font-size: 0.8em;
-  color: var(--text-muted);
-  text-align: center;
-  padding: 2px;
-  font-style: italic;
-}
+/* ------------------------------------------------------------ month view - */
 
-.kanban-calendar-no-tasks {
-  color: var(--text-muted);
-  font-size: 0.9em;
-  text-align: center;
-  padding: 10px;
-  font-style: italic;
-}
-
-.kanban-calendar-task-count {
-  color: var(--text-normal);
-  font-weight: 500;
-}
-
-/* Modal Styles */
-.kanban-calendar-modal-overlay {
-  position: fixed;
-  top: 0;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  background-color: rgba(0, 0, 0, 0.5);
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  z-index: 1000;
-}
-
-.kanban-calendar-modal-content {
-  background-color: var(--background-primary);
-  border-radius: 8px;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
-  width: 90%;
-  max-width: 500px;
-  max-height: 80vh;
-  overflow: auto;
+.kanban-calendar-month {
   display: flex;
   flex-direction: column;
+  flex: 1;
+  min-height: 0;
+}
+
+.kanban-calendar-weekdays,
+.kanban-calendar-month-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+}
+
+.kanban-calendar-weekday {
+  padding: var(--size-2-1);
+  text-align: center;
+  font-size: var(--font-ui-smaller);
+  color: var(--text-muted);
+  background-color: var(--background-secondary);
+  border-bottom: 1px solid var(--background-modifier-border);
+}
+
+.kanban-calendar-month-grid {
+  flex: 1;
+  min-height: 0;
+  grid-auto-rows: minmax(72px, 1fr);
+  overflow-y: auto;
+}
+
+.kanban-calendar-day {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-height: 0;
+  padding: 2px;
+  border-right: 1px solid var(--background-modifier-border);
+  border-bottom: 1px solid var(--background-modifier-border);
+  overflow: hidden;
+}
+
+.kanban-calendar-day.is-outside {
+  background-color: var(--background-secondary);
+  color: var(--text-faint);
+}
+
+.kanban-calendar-day.is-weekend:not(.is-outside) {
+  background-color: var(--background-primary-alt);
+}
+
+.kanban-calendar-day.is-today {
+  box-shadow: inset 0 0 0 2px var(--interactive-accent);
+}
+
+.kanban-calendar-day.is-drop-target,
+.kanban-calendar-allday-cell.is-drop-target {
+  background-color: var(--background-modifier-hover);
+  outline: 2px dashed var(--interactive-accent);
+  outline-offset: -2px;
+}
+
+.kanban-calendar-day-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.kanban-calendar-day-number {
+  font-size: var(--font-ui-smaller);
+  font-variant-numeric: tabular-nums;
+}
+
+.kanban-calendar-day-tasks {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-height: 0;
+  overflow: hidden;
+}
+
+/* The "+" only appears on hover so it does not compete with the date. */
+.kanban-calendar-add {
+  opacity: 0;
+  padding: 0 var(--size-2-1);
+  line-height: 1;
+  background: transparent;
+  border: none;
+  color: var(--text-muted);
+  cursor: pointer;
+  box-shadow: none;
+}
+
+.kanban-calendar-day:hover .kanban-calendar-add,
+.kanban-calendar-week-day:hover .kanban-calendar-add,
+.kanban-calendar-add:focus-visible {
+  opacity: 1;
+}
+
+.kanban-calendar-more {
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: var(--text-accent);
+  font-size: var(--font-ui-smaller);
+  text-align: left;
+  cursor: pointer;
+  box-shadow: none;
+}
+
+/* ------------------------------------------------------------- week view - */
+
+.kanban-calendar-week {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+}
+
+.kanban-calendar-week-head,
+.kanban-calendar-allday,
+.kanban-calendar-week-body {
+  display: grid;
+  grid-template-columns: var(--kc-gutter) repeat(7, minmax(0, 1fr));
+}
+
+.kanban-calendar-week-head {
+  background-color: var(--background-secondary);
+  border-bottom: 1px solid var(--background-modifier-border);
+}
+
+.kanban-calendar-week-day {
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  gap: var(--size-2-1);
+  padding: var(--size-2-1);
+  border-left: 1px solid var(--background-modifier-border);
+}
+
+.kanban-calendar-week-day.is-today {
+  color: var(--text-accent);
+  font-weight: var(--font-semibold);
+}
+
+.kanban-calendar-allday {
+  border-bottom: 1px solid var(--background-modifier-border);
+  min-height: 22px;
+  max-height: 96px;
+  overflow-y: auto;
+}
+
+.kanban-calendar-allday-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  padding: 1px;
+  border-left: 1px solid var(--background-modifier-border);
+}
+
+.kanban-calendar-gutter {
+  font-size: var(--font-ui-smaller);
+  color: var(--text-muted);
+  text-align: right;
+  padding-right: var(--size-2-2);
+}
+
+.kanban-calendar-week-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  align-items: start;
+}
+
+.kanban-calendar-hour-label {
+  display: flex;
+  align-items: flex-start;
+  justify-content: flex-end;
+  font-variant-numeric: tabular-nums;
+  transform: translateY(-0.5em);
+}
+
+.kanban-calendar-day-column {
+  position: relative;
+  border-left: 1px solid var(--background-modifier-border);
+}
+
+.kanban-calendar-day-column.is-weekend {
+  background-color: var(--background-primary-alt);
+}
+
+.kanban-calendar-day-column.is-today {
+  background-color: var(--background-modifier-hover);
+}
+
+.kanban-calendar-hour-line {
+  border-bottom: 1px solid var(--background-modifier-border);
+  opacity: 0.5;
+}
+
+.kanban-calendar-block {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  padding: 1px var(--size-2-2);
+  border-radius: var(--radius-s);
+  background-color: var(--background-secondary);
+  border-left: 3px solid var(--interactive-accent);
+  font-size: var(--font-ui-smaller);
+  line-height: 1.2;
+  cursor: pointer;
+}
+
+.kanban-calendar-block:hover {
+  filter: brightness(1.08);
+  z-index: 2;
+}
+
+.kanban-calendar-block.is-completed .kanban-calendar-block-title {
+  text-decoration: line-through;
+  opacity: 0.7;
+}
+
+.kanban-calendar-block-time {
+  font-variant-numeric: tabular-nums;
+  opacity: 0.85;
+}
+
+.kanban-calendar-block-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* ------------------------------------------------------------- year view - */
+
+.kanban-calendar-year {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: var(--size-4-2);
+  padding: var(--size-4-3);
+}
+
+.kanban-calendar-month-cell {
+  display: flex;
+  flex-direction: column;
+  gap: var(--size-2-2);
+  align-items: stretch;
+  padding: var(--size-4-2);
+  height: auto;
+  text-align: left;
+  background-color: var(--background-secondary);
   border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-m);
+  cursor: pointer;
+}
+
+.kanban-calendar-month-cell:hover {
+  background-color: var(--background-modifier-hover);
+}
+
+.kanban-calendar-month-name {
+  font-weight: var(--font-semibold);
+}
+
+.kanban-calendar-month-bar {
+  display: block;
+  height: 4px;
+  border-radius: 2px;
+  background-color: var(--background-modifier-border);
+  overflow: hidden;
+}
+
+.kanban-calendar-month-bar > span {
+  display: block;
+  height: 100%;
+  background-color: var(--interactive-accent);
+}
+
+.kanban-calendar-month-count {
+  font-size: var(--font-ui-smaller);
+  color: var(--text-muted);
+}
+
+/* ---------------------------------------------------------------- modals - */
+
+.kanban-calendar-modal-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: var(--layer-modal);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--size-4-4);
+  background-color: var(--background-modifier-cover);
+}
+
+.kanban-calendar-modal {
+  width: min(520px, 100%);
+  max-height: 85vh;
+  display: flex;
+  flex-direction: column;
+  background-color: var(--background-primary);
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-l);
+  box-shadow: var(--shadow-l);
 }
 
 .kanban-calendar-modal-header {
-  padding: 15px;
-  border-bottom: 1px solid var(--background-modifier-border);
   display: flex;
-  justify-content: space-between;
   align-items: center;
-  background-color: var(--background-secondary);
+  justify-content: space-between;
+  padding: var(--size-4-3);
+  border-bottom: 1px solid var(--background-modifier-border);
 }
 
 .kanban-calendar-modal-header h3 {
   margin: 0;
-  font-size: 1.2em;
-  font-weight: bold;
-  color: var(--text-normal);
+  font-size: var(--font-ui-medium);
 }
 
 .kanban-calendar-modal-close {
-  background: none;
+  background: transparent;
   border: none;
-  font-size: 1.5em;
+  box-shadow: none;
+  font-size: 1.4em;
+  line-height: 1;
   cursor: pointer;
   color: var(--text-muted);
-  padding: 0 5px;
-}
-
-.kanban-calendar-modal-close:hover {
-  color: var(--text-normal);
 }
 
 .kanban-calendar-modal-body {
-  padding: 15px;
+  padding: var(--size-4-3);
+  overflow-y: auto;
+}
+
+.kanban-calendar-modal-footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--size-2-2);
+  padding: var(--size-4-3);
+  border-top: 1px solid var(--background-modifier-border);
+}
+
+.kanban-calendar-field {
   display: flex;
   flex-direction: column;
-  gap: 15px;
+  gap: var(--size-2-1);
+  margin-bottom: var(--size-4-3);
 }
 
-.kanban-calendar-task-status {
-  padding: 4px 8px;
-  border-radius: 4px;
-  background-color: var(--interactive-accent);
-  color: var(--text-on-accent);
-  display: inline-block;
-  font-size: 0.9em;
-  font-weight: bold;
-  align-self: flex-start;
-}
-
-.kanban-calendar-task-status.completed {
-  background-color: var(--color-green);
-  color: var(--text-on-accent);
-  text-decoration: none;
-}
-
-.kanban-calendar-modal-body .kanban-calendar-task-description {
-  font-size: 1.1em;
-  line-height: 1.5;
-  color: var(--text-normal);
-  word-break: break-word;
-  margin: 0;
-}
-
-.kanban-calendar-task-meta {
-  display: flex;
-  flex-direction: column;
-  gap: 5px;
-  font-size: 0.9em;
+.kanban-calendar-field > span {
+  font-size: var(--font-ui-smaller);
   color: var(--text-muted);
 }
 
-.kanban-calendar-modal-body .kanban-calendar-task-tags {
-  display: flex;
-  flex-direction: column;
-  gap: 5px;
+.kanban-calendar-field input[type='text'],
+.kanban-calendar-field input[type='date'],
+.kanban-calendar-field select {
+  width: 100%;
+}
+
+.kanban-calendar-field.is-inline {
+  flex-direction: row;
+  align-items: center;
+  gap: var(--size-2-2);
+}
+
+.kanban-calendar-field.is-inline > span {
+  color: var(--text-normal);
+}
+
+.kanban-calendar-error {
+  margin: 0;
+  color: var(--text-error);
+  font-size: var(--font-ui-smaller);
+}
+
+.kanban-calendar-status {
+  display: inline-block;
+  padding: 0 var(--size-2-2);
+  margin-bottom: var(--size-4-2);
+  border-radius: var(--radius-s);
+  background-color: var(--interactive-accent);
+  color: var(--text-on-accent);
+  font-size: var(--font-ui-smaller);
+}
+
+.kanban-calendar-status.is-completed {
+  background-color: var(--background-modifier-border);
+  color: var(--text-muted);
+}
+
+.kanban-calendar-detail-title {
+  margin: 0 0 var(--size-4-2);
+  font-size: var(--font-ui-medium);
+  font-weight: var(--font-semibold);
+}
+
+.kanban-calendar-detail-list {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: var(--size-2-1) var(--size-4-2);
+  margin: 0 0 var(--size-4-2);
+}
+
+.kanban-calendar-detail-list dt {
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+}
+
+.kanban-calendar-detail-list dd {
+  margin: 0;
+  overflow-wrap: anywhere;
 }
 
 .kanban-calendar-tags-container {
   display: flex;
   flex-wrap: wrap;
-  gap: 5px;
-  margin-top: 5px;
+  gap: var(--size-2-1);
 }
 
-.kanban-calendar-modal-body .kanban-calendar-tag {
-  padding: 3px 8px;
-  border-radius: 4px;
-  font-size: 0.9em;
-  color: white;
+.kanban-calendar-day-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--size-2-1);
 }
 
-.kanban-calendar-task-source {
-  font-size: 0.9em;
+.kanban-calendar-empty {
   color: var(--text-muted);
-  margin-top: 5px;
+  margin: 0;
 }
 
-/* Responsive Design */
-@media (max-width: 768px) {
-  .kanban-calendar-header {
-    flex-direction: column;
-    gap: 10px;
+/* ------------------------------------------------------- narrow sidebars - */
+
+/*
+ * A right sidebar gets cramped long before the mobile breakpoint, so the
+ * layout adapts to its container rather than to the device.
+ */
+@container (max-width: 420px) {
+  .kanban-calendar-month-grid {
+    grid-auto-rows: minmax(56px, 1fr);
   }
-  
-  .kanban-calendar-week-view {
-    flex-direction: column;
-  }
-  
-  .kanban-calendar-day-column {
-    border-right: none;
-    border-bottom: 1px solid var(--background-modifier-border);
-  }
-  
-  .kanban-calendar-year-view {
-    grid-template-columns: repeat(2, 1fr);
-    grid-template-rows: repeat(6, 1fr);
+
+  .kanban-calendar-task.is-compact .kanban-calendar-task-time {
+    display: none;
   }
 }
 
 @media (max-width: 480px) {
-  .kanban-calendar-year-view {
-    grid-template-columns: 1fr;
-    grid-template-rows: repeat(12, 1fr);
+  /*
+   * Only the gutter narrows. The hour height is also known to the week view in
+   * JavaScript, which positions blocks in pixels — changing it here alone would
+   * put every block at the wrong time.
+   */
+  .kanban-calendar {
+    --kc-gutter: 38px;
   }
-  
-  .kanban-calendar-modal-content {
-    width: 95%;
-    margin: 10px;
+
+  .kanban-calendar-title {
+    order: -1;
+    width: 100%;
   }
-}
-
-/* Modal Footer Button */
-.kanban-calendar-modal-footer {
-  padding: 15px;
-  border-top: 1px solid var(--background-modifier-border);
-  display: flex;
-  justify-content: flex-end;
-  background-color: var(--background-secondary);
-}
-
-.kanban-calendar-open-file-button {
-  background-color: var(--interactive-accent);
-  color: var(--text-on-accent);
-  border: none;
-  border-radius: 4px;
-  padding: 8px 16px;
-  cursor: pointer;
-  font-size: 0.9em;
-  font-weight: bold;
-  transition: background-color 0.2s;
-}
-
-.kanban-calendar-open-file-button:hover {
-  background-color: var(--interactive-accent-hover);
-}
-
-.kanban-calendar-linked-note-button {
-  background-color: var(--color-blue);
-  color: var(--text-on-accent);
-  border: none;
-  border-radius: 4px;
-  padding: 8px 16px;
-  cursor: pointer;
-  font-size: 0.9em;
-  font-weight: bold;
-  transition: background-color 0.2s;
-  margin-right: 8px;
-}
-
-.kanban-calendar-linked-note-button:hover {
-  background-color: var(--color-blue-hover);
-}
-
-/* Add Task Button Styles */
-.kanban-calendar-add-task-button {
-  background-color: var(--interactive-accent);
-  color: var(--text-on-accent);
-  border: none;
-  border-radius: 50%;
-  width: 24px;
-  height: 24px;
-  cursor: pointer;
-  font-size: 16px;
-  font-weight: bold;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  margin-bottom: 8px;
-  transition: background-color 0.2s, transform 0.2s;
-}
-
-.kanban-calendar-add-task-button:hover {
-  background-color: var(--interactive-accent-hover);
-  transform: scale(1.1);
-}
-
-.kanban-calendar-add-task-button-small {
-  background-color: var(--interactive-accent);
-  color: var(--text-on-accent);
-  border: none;
-  border-radius: 50%;
-  width: 16px;
-  height: 16px;
-  cursor: pointer;
-  font-size: 12px;
-  font-weight: bold;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  margin-left: 4px;
-  transition: background-color 0.2s, transform 0.2s;
-  opacity: 0.7;
-}
-
-.kanban-calendar-add-task-button-small:hover {
-  background-color: var(--interactive-accent-hover);
-  transform: scale(1.1);
-  opacity: 1;
-}
-
-/* Form Styles */
-.kanban-calendar-form-group {
-  margin-bottom: 15px;
-}
-
-.kanban-calendar-form-group label {
-  display: block;
-  margin-bottom: 5px;
-  color: var(--text-normal);
-}
-
-.kanban-calendar-form-group input {
-  width: 100%;
-  padding: 8px;
-  border: 1px solid var(--background-modifier-border);
-  border-radius: 4px;
-  background-color: var(--background-primary);
-  color: var(--text-normal);
-  font-size: 0.9em;
-}
-
-.kanban-calendar-form-group input:focus {
-  outline: none;
-  border-color: var(--interactive-accent);
-  box-shadow: 0 0 0 2px var(--interactive-accent-hover);
-}
-
-.kanban-calendar-form-group small {
-  display: block;
-  margin-top: 4px;
-  color: var(--text-muted);
-  font-size: 0.8em;
-}
-
-.kanban-calendar-cancel-button {
-  background-color: var(--background-modifier-border);
-  color: var(--text-normal);
-  border: none;
-  border-radius: 4px;
-  padding: 8px 16px;
-  cursor: pointer;
-  font-size: 0.9em;
-  margin-right: 8px;
-  transition: background-color 0.2s;
-}
-
-.kanban-calendar-cancel-button:hover {
-  background-color: var(--background-modifier-hover);
-}
-
-/* Day number positioning for small add button */
-.kanban-calendar-day-number {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-}
-
-/* Checkbox styling */
-.kanban-calendar-form-group input[type="checkbox"] {
-  width: auto;
-  margin-right: 8px;
-}
-
-.kanban-calendar-form-group label {
-  display: flex;
-  align-items: center;
-  cursor: pointer;
 }

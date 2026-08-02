@@ -1,23 +1,45 @@
-import { ItemView, WorkspaceLeaf, TFile } from 'obsidian';
+import { debounce, ItemView, Notice, TFile, WorkspaceLeaf } from 'obsidian';
 import React from 'react';
-import { Root, createRoot } from 'react-dom/client';
+import { createRoot, type Root } from 'react-dom/client';
+
+import { debug, reportError } from '../log';
+import { filterTasks } from '../parser/kanban-parser';
+import {
+  TaskRepository,
+  type NewTaskOptions,
+  type TaskUpdate,
+  type WriteFailure,
+  type WriteResult,
+} from '../parser/task-repository';
+import type { KanbanTask } from '../types';
 import { CalendarComponent } from './calendar-component';
-import { KanbanParser } from '../parser/kanban-parser';
-import { KanbanTask, KanbanCalendarSettings } from '../types';
-import KanbanCalendarPlugin from '../main';
+import type KanbanCalendarPlugin from '../main';
 
 export const VIEW_TYPE_KANBAN_CALENDAR = 'kanban-calendar-view';
 
+/** Vault events arrive per keystroke-ish; coalesce them into one reload. */
+const RELOAD_DELAY_MS = 400;
+
+const WRITE_FAILURE_MESSAGE: Record<WriteFailure, string> = {
+  'not-found': 'Aufgabe wurde in der Datei nicht gefunden — wurde sie inzwischen geändert?',
+  ambiguous: 'Mehrere identische Aufgaben gefunden. Bitte im Kanban-Board bearbeiten.',
+  'no-change': 'Nichts zu ändern.',
+  'no-lane': 'Keine passende Kanban-Spalte gefunden.',
+};
+
 export class KanbanCalendarView extends ItemView {
   private root: Root | null = null;
-  private parser: KanbanParser;
-  private plugin: KanbanCalendarPlugin;
+  private readonly repository: TaskRepository;
+  private readonly plugin: KanbanCalendarPlugin;
   private tasks: KanbanTask[] = [];
+  private lanes: string[] = [];
 
   constructor(leaf: WorkspaceLeaf, plugin: KanbanCalendarPlugin) {
     super(leaf);
     this.plugin = plugin;
-    this.parser = new KanbanParser(this.app.vault);
+    this.repository = new TaskRepository(this.app.vault, () => ({
+      includeSubtasks: this.plugin.settings.showSubtasks,
+    }));
   }
 
   getViewType(): string {
@@ -37,252 +59,159 @@ export class KanbanCalendarView extends ItemView {
     container.empty();
     container.addClass('kanban-calendar-view');
 
-    // Create React root
     this.root = createRoot(container);
-
-    // Load initial tasks
     await this.loadTasks();
+    this.render();
 
-    // Render React component
-    this.renderComponent();
-
-    // Set up file watcher
-    this.registerEvent(
-      this.app.vault.on('modify', async (file) => {
-        if (file instanceof TFile && file.extension === 'md') {
-          await this.loadTasks();
-          this.renderComponent();
-        }
-      })
-    );
-
-    this.registerEvent(
-      this.app.vault.on('create', async (file) => {
-        if (file instanceof TFile && file.extension === 'md') {
-          await this.loadTasks();
-          this.renderComponent();
-        }
-      })
-    );
-
-    this.registerEvent(
-      this.app.vault.on('delete', async (file) => {
-        if (file instanceof TFile && file.extension === 'md') {
-          await this.loadTasks();
-          this.renderComponent();
-        }
-      })
-    );
+    this.registerVaultEvents();
   }
 
   async onClose(): Promise<void> {
-    if (this.root) {
-      this.root.unmount();
-      this.root = null;
-    }
+    this.root?.unmount();
+    this.root = null;
+  }
+
+  /**
+   * Reacts to vault changes without re-reading the whole vault.
+   *
+   * Before, every `modify` event — Obsidian fires those while you type in any
+   * note — triggered a full scan with `vault.read` over every markdown file.
+   */
+  private registerVaultEvents(): void {
+    const reload = debounce(
+      () => {
+        void this.refresh();
+      },
+      RELOAD_DELAY_MS,
+      true
+    );
+
+    const onChange = (file: TFile): void => {
+      const boardPath = this.plugin.settings.defaultKanbanBoard || undefined;
+      if (!this.repository.isRelevant(file, boardPath)) return;
+      this.repository.forget(file.path);
+      reload();
+    };
+
+    this.registerEvent(
+      this.app.vault.on('modify', (file) => {
+        if (file instanceof TFile) onChange(file);
+      })
+    );
+    this.registerEvent(
+      this.app.vault.on('create', (file) => {
+        if (file instanceof TFile) onChange(file);
+      })
+    );
+    this.registerEvent(
+      this.app.vault.on('delete', (file) => {
+        if (file instanceof TFile) onChange(file);
+      })
+    );
+    this.registerEvent(
+      this.app.vault.on('rename', (file, oldPath) => {
+        this.repository.forget(oldPath);
+        if (file instanceof TFile) onChange(file);
+      })
+    );
   }
 
   private async loadTasks(): Promise<void> {
+    const settings = this.plugin.settings;
     try {
-      const settings = this.plugin.settings;
-      this.tasks = await this.parser.getAllKanbanTasks(
-        settings.defaultKanbanBoard || undefined,
-        settings.includedLists.length > 0 ? settings.includedLists : undefined,
-        settings.excludedLists.length > 0 ? settings.excludedLists : undefined
-      );
+      const boardPath = settings.defaultKanbanBoard || undefined;
+      const all = await this.repository.loadAll(boardPath);
+      this.lanes = boardPath ? await this.repository.listLanes(boardPath) : [];
+      this.tasks = filterTasks(all, {
+        includedLists: settings.includedLists,
+        excludedLists: settings.excludedLists,
+        showCompleted: settings.showCompletedTasks,
+      });
+      debug('loaded', this.tasks.length, 'tasks');
     } catch (error) {
-      console.log("Loaded tasks:", this.tasks.length, "tasks");
-      console.error('Error loading Kanban tasks:', error);
+      reportError('Could not read Kanban tasks', error);
+      new Notice('Kanban-Kalender: Aufgaben konnten nicht gelesen werden.');
       this.tasks = [];
     }
   }
 
-  private renderComponent(): void {
-    console.log("Rendering calendar with", this.tasks.length, "tasks");
-    if (!this.root) return;
+  /** Re-reads everything the cache does not already hold and re-renders. */
+  async refresh(): Promise<void> {
+    await this.loadTasks();
+    this.render();
+  }
 
+  /** Called by the settings tab when a setting invalidates the parsed data. */
+  async reloadFromSettings(): Promise<void> {
+    this.repository.invalidate();
+    await this.refresh();
+  }
+
+  private notifyFailure(result: WriteResult): void {
+    if (result.ok || result.reason === 'no-change') return;
+    new Notice(WRITE_FAILURE_MESSAGE[result.reason]);
+  }
+
+  private render(): void {
+    if (!this.root) return;
     const settings = this.plugin.settings;
 
-    this.root.render(React.createElement(CalendarComponent, {
-      tasks: this.tasks,
-      taskColors: settings.taskColors,
-      onTaskClick: (task: KanbanTask) => {
-        // Only show modal, don't open file
-      },
-      onOpenFile: (task: KanbanTask) => {
-        this.openTaskSource(task);
-      },
-      onOpenLinkedNote: (noteName: string) => {
-        this.openLinkedNote(noteName);
-      },
-      onTaskMove: async (task: KanbanTask, newDate: string) => {
-        console.log("Moving task", task.id, "from", task.date, "to", newDate);
-        
-        try {
-          // Update the task in the file first
-          const success = await this.parser.updateTaskDateInFile(task, newDate);
-          
-          if (success) {
-            // Update the task's date in the local tasks array
-            const taskIndex = this.tasks.findIndex(t => t.id === task.id);
-            if (taskIndex !== -1) {
-              this.tasks[taskIndex].date = newDate;
-              
-              // Re-render the component with updated tasks
-              this.renderComponent();
-              
-              console.log("Task moved successfully and saved to file");
-            }
-          } else {
-            console.error("Failed to update task in file");
-            // Optionally show user notification
+    this.root.render(
+      React.createElement(CalendarComponent, {
+        tasks: this.tasks,
+        taskColors: settings.taskColors,
+        initialView: settings.calendarView,
+        lanes: this.lanes,
+        onOpenFile: (task: KanbanTask) => {
+          void this.openTaskSource(task);
+        },
+        onOpenLinkedNote: (noteName: string) => {
+          void this.openLinkedNote(noteName);
+        },
+        onTaskUpdate: async (task: KanbanTask, update: TaskUpdate) => {
+          const result = await this.repository.update(task, update);
+          this.notifyFailure(result);
+          if (result.ok) await this.refresh();
+        },
+        onTaskCreate: async (options: NewTaskOptions) => {
+          const target = this.plugin.settings.defaultKanbanBoard;
+          if (!target) {
+            new Notice(
+              'Bitte zuerst in den Einstellungen ein Standard-Kanban-Board festlegen, ' +
+                'damit neue Aufgaben dort angelegt werden können.'
+            );
+            return;
           }
-        } catch (error) {
-          console.error("Error moving task:", error);
-        }
-      },
-      onTaskUpdate: async (task: KanbanTask, updates: { description?: string; date?: string; time?: string; completed?: boolean }) => {
-        console.log("Updating task:", task.id, updates);
-        
-        try {
-          const success = await this.parser.updateTaskInFile(task, updates);
-          
-          if (success) {
-            // Update the task in the local tasks array
-            const taskIndex = this.tasks.findIndex(t => t.id === task.id);
-            if (taskIndex !== -1) {
-              if (updates.description) this.tasks[taskIndex].description = updates.description;
-              if (updates.date) this.tasks[taskIndex].date = updates.date;
-              if (updates.time !== undefined) this.tasks[taskIndex].time = updates.time;
-              if (updates.completed !== undefined) this.tasks[taskIndex].completed = updates.completed;
-              
-              // Re-render the component with updated tasks
-              this.renderComponent();
-              
-              console.log("Task updated successfully and saved to file");
-            }
-          } else {
-            console.error("Failed to update task in file");
-          }
-        } catch (error) {
-          console.error("Error updating task:", error);
-        }
-      },
-      onTaskCreate: async (taskData: { description: string; date: string; time?: string; tags: string[] }) => {
-        console.log("Creating new task:", taskData);
-        
-        try {
-          const settings = this.plugin.settings;
-          const targetFile = settings.defaultKanbanBoard || 'ToDo.md';
-          
-          // Add task to file
-          const success = await this.parser.addNewTaskToFile(
-            targetFile,
-            taskData.description,
-            taskData.date,
-            taskData.time,
-            taskData.tags
-          );
-          
-          if (success) {
-            console.log("Task created successfully, reloading tasks immediately...");
-            
-            // Create the new task object locally first for immediate display
-            const newTask: KanbanTask = {
-              id: `task-${taskData.description.substring(0, 20).replace(/[^a-zA-Z0-9]/g, '_')}-${taskData.date}`,
-              description: taskData.description,
-              date: taskData.date,
-              time: taskData.time,
-              startTime: taskData.time && !taskData.time.includes('-') ? taskData.time : undefined,
-              endTime: taskData.time && taskData.time.includes('-') ? taskData.time.split('-')[1] : undefined,
-              tags: taskData.tags,
-              completed: false,
-              source: targetFile
-            };
-            
-            // Add to local tasks array immediately
-            this.tasks.push(newTask);
-            
-            // Re-render immediately
-            this.renderComponent();
-            
-            // Then reload from file to ensure consistency
-            setTimeout(async () => {
-              await this.loadTasks();
-              this.renderComponent();
-              console.log("Tasks reloaded from file. Total tasks:", this.tasks.length);
-            }, 50);
-          } else {
-            console.error("Failed to create task in file");
-          }
-        } catch (error) {
-          console.error("Error creating task:", error);
-        }
-      },
-      onDateChange: (date: string) => {
-        console.log("Date changed to:", date);
-      },
-      initialView: settings.calendarView,
-      initialDate: new Date().toISOString()
-    }));
+          const result = await this.repository.create(target, options);
+          this.notifyFailure(result);
+          if (result.ok) await this.refresh();
+        },
+      })
+    );
   }
 
   private async openTaskSource(task: KanbanTask): Promise<void> {
-    try {
-      console.log("Attempting to open file:", task.source);
-      
-      const file = this.app.vault.getAbstractFileByPath(task.source);
-      console.log("Found file:", file);
-      
-      if (file instanceof TFile) {
-        console.log("Opening file in new leaf");
-        const leaf = this.app.workspace.getLeaf(false);
-        await leaf.openFile(file);
-        
-        // Focus the leaf
-        this.app.workspace.setActiveLeaf(leaf);
-        console.log("File opened successfully");
-      } else {
-        console.error("File not found or not a TFile:", task.source);
-      }
-    } catch (error) {
-      console.error('Error opening task source:', error);
+    const file = this.app.vault.getAbstractFileByPath(task.source);
+    if (!(file instanceof TFile)) {
+      new Notice(`Datei nicht gefunden: ${task.source}`);
+      return;
     }
+    await this.app.workspace.getLeaf(false).openFile(file);
   }
 
+  /**
+   * Opens the note a card links to.
+   *
+   * Creating a missing note is left to the user: the old code silently created
+   * `<name>.md` in the vault root, so a typo in a wikilink produced a stray
+   * empty note in the wrong place.
+   */
   private async openLinkedNote(noteName: string): Promise<void> {
-    try {
-      console.log("Attempting to open linked note:", noteName);
-      
-      // Use Obsidian's built-in link resolution
-      const file = this.app.metadataCache.getFirstLinkpathDest(noteName, '');
-      
-      if (file instanceof TFile) {
-        console.log("Opening linked note in new leaf");
-        const leaf = this.app.workspace.getLeaf(false);
-        await leaf.openFile(file);
-        
-        // Focus the leaf
-        this.app.workspace.setActiveLeaf(leaf);
-        console.log("Linked note opened successfully");
-      } else {
-        console.error("Linked note not found:", noteName);
-        // Optionally create the note if it doesn't exist
-        const newFile = await this.app.vault.create(`${noteName}.md`, '');
-        if (newFile) {
-          const leaf = this.app.workspace.getLeaf(false);
-          await leaf.openFile(newFile);
-          this.app.workspace.setActiveLeaf(leaf);
-          console.log("Created and opened new linked note");
-        }
-      }
-    } catch (error) {
-      console.error('Error opening linked note:', error);
+    const file = this.app.metadataCache.getFirstLinkpathDest(noteName, '');
+    if (!file) {
+      new Notice(`Notiz "${noteName}" existiert noch nicht.`);
+      return;
     }
-  }
-
-  async refresh(): Promise<void> {
-    await this.loadTasks();
-    this.renderComponent();
+    await this.app.workspace.getLeaf(false).openFile(file);
   }
 }

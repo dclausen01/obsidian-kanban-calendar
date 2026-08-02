@@ -1,15 +1,57 @@
+import type { TimeSpan } from './syntax';
+
+export type { TimeSpan };
+
+/** How many of a card's subtasks are done. */
+export interface TaskProgress {
+  done: number;
+  total: number;
+}
+
+/**
+ * One card from a Kanban board, as the calendar sees it.
+ *
+ * `date` is optional: cards without a date are what the backlog sidebar offers
+ * for scheduling. Views that place tasks on a day must filter for it.
+ */
 export interface KanbanTask {
+  /** `path/to/board.md:42` — stable, unique, and directly addressable. */
   id: string;
+  /** Display text, with syntax markers, tags and markdown decoration removed. */
   description: string;
-  date: string;
-  time?: string;
-  startTime?: string;
-  endTime?: string;
+  /**
+   * What the user actually typed: markers stripped, but wikilinks and emphasis
+   * intact. This is what the edit dialog shows and what the writer replaces, so
+   * renaming a card cannot destroy a `[[link]]`.
+   */
+  title: string;
+  /** The raw text of the checkbox line, before any cleaning. */
+  rawText: string;
+  /** Scheduled day, `YYYY-MM-DD`. Absent for backlog cards. */
+  date?: string;
+  /** Last day of a multi-day span, `YYYY-MM-DD`. */
+  endDate?: string;
+  /** Deadline, independent of the scheduled day. */
+  dueDate?: string;
+  /** Recurrence rule as written on the card. */
+  repeat?: string;
+  time?: TimeSpan;
   tags: string[];
   completed: boolean;
+  /** Vault-relative path of the board file. */
   source: string;
-  linkedNote?: string; // Extracted from [[...]] pattern
-  listName?: string; // Name of the Kanban list/column this task belongs to
+  /** Zero-based index of the checkbox line within the file. */
+  line: number;
+  /** Target of the first `[[wikilink]]` in the card. */
+  linkedNote?: string;
+  /** Heading of the Kanban lane the card sits in. */
+  listName?: string;
+  /** Set for indented checkbox lines below a card. */
+  isSubtask: boolean;
+  /** Id of the owning card, for subtasks. */
+  parentId?: string;
+  /** Subtask tally of a card. `total` is 0 when there are none. */
+  progress: TaskProgress;
 }
 
 export interface TaskColorConfig {
@@ -18,27 +60,37 @@ export interface TaskColorConfig {
   color: string;
 }
 
+export type CalendarViewMode = 'week' | 'month' | 'year';
+
 export interface KanbanCalendarSettings {
+  /** Empty means: scan every markdown file in the vault. */
   defaultKanbanBoard: string;
-  calendarView: 'week' | 'month' | 'year';
+  calendarView: CalendarViewMode;
   showCompletedTasks: boolean;
-  dateFormat: string;
+  /** Show indented checkbox lines as calendar entries of their own. */
+  showSubtasks: boolean;
   taskColors: TaskColorConfig[];
   openLocation: 'sidebar' | 'tab';
-  includedLists: string[]; // Lists to include in calendar view
-  excludedLists: string[]; // Lists to exclude from calendar view
+  /** Empty means: every list is included. */
+  includedLists: string[];
+  excludedLists: string[];
+  /** Bumped when the stored shape changes, so an old data.json can migrate. */
+  settingsVersion: number;
 }
+
+export const SETTINGS_VERSION = 2;
 
 export const DEFAULT_SETTINGS: KanbanCalendarSettings = {
   defaultKanbanBoard: '',
   calendarView: 'month',
   showCompletedTasks: true,
-  dateFormat: 'YYYY-MM-DD',
+  showSubtasks: false,
   taskColors: [
     { status: 'completed', color: '#4caf50' },
-    { status: 'in-progress', color: '#2196f3' }
+    { status: 'in-progress', color: '#2196f3' },
   ],
   openLocation: 'sidebar',
-  includedLists: [], // Empty means include all lists
-  excludedLists: [] // Lists to exclude from calendar view
+  includedLists: [],
+  excludedLists: [],
+  settingsVersion: SETTINGS_VERSION,
 };

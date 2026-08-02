@@ -1,345 +1,320 @@
-import { Plugin, PluginSettingTab, Setting } from 'obsidian';
+import { App, Notice, Plugin, PluginSettingTab, Setting } from 'obsidian';
+
+import { reportError } from './log';
+import { TaskRepository } from './parser/task-repository';
+import {
+  DEFAULT_SETTINGS,
+  SETTINGS_VERSION,
+  type CalendarViewMode,
+  type KanbanCalendarSettings,
+  type TaskColorConfig,
+} from './types';
 import { KanbanCalendarView, VIEW_TYPE_KANBAN_CALENDAR } from './ui/calendar-view';
-import { KanbanCalendarSettings, DEFAULT_SETTINGS, TaskColorConfig } from './types';
 
 export default class KanbanCalendarPlugin extends Plugin {
-  settings!: KanbanCalendarSettings;
+  settings: KanbanCalendarSettings = { ...DEFAULT_SETTINGS };
 
-  async onload() {
+  async onload(): Promise<void> {
     await this.loadSettings();
 
-    // Register the calendar view
-    this.registerView(
-      VIEW_TYPE_KANBAN_CALENDAR,
-      (leaf) => new KanbanCalendarView(leaf, this)
-    );
+    this.registerView(VIEW_TYPE_KANBAN_CALENDAR, (leaf) => new KanbanCalendarView(leaf, this));
 
-    // Add ribbon icon
     this.addRibbonIcon('calendar-days', 'Kanban-Kalender öffnen', () => {
-      this.activateView();
+      void this.activateView();
     });
 
-    // Add command
     this.addCommand({
       id: 'open-kanban-calendar',
       name: 'Kanban-Kalender öffnen',
       callback: () => {
-        this.activateView();
-      }
+        void this.activateView();
+      },
     });
 
-    // Add settings tab
     this.addSettingTab(new KanbanCalendarSettingTab(this.app, this));
   }
 
-  onunload() {
-    // Clean up
+  /**
+   * Merges stored settings over the defaults and drops keys that no longer
+   * exist, so a `data.json` written by an older version keeps working instead
+   * of resurrecting settings that do nothing.
+   */
+  async loadSettings(): Promise<void> {
+    const stored = ((await this.loadData()) ?? {}) as Partial<KanbanCalendarSettings>;
+    const merged = { ...DEFAULT_SETTINGS, ...stored, settingsVersion: SETTINGS_VERSION };
+
+    const known = Object.keys(DEFAULT_SETTINGS) as Array<keyof KanbanCalendarSettings>;
+    this.settings = Object.fromEntries(
+      known.map((key) => [key, merged[key]])
+    ) as unknown as KanbanCalendarSettings;
   }
 
-  async loadSettings() {
-    this.settings = Object.assign({}, DEFAULT_SETTINGS, await this.loadData());
-  }
-
-  async saveSettings() {
+  async saveSettings(): Promise<void> {
     await this.saveData(this.settings);
   }
 
-  async activateView() {
+  /** Re-reads every open calendar view after a setting changed the data. */
+  async refreshViews(): Promise<void> {
+    for (const leaf of this.app.workspace.getLeavesOfType(VIEW_TYPE_KANBAN_CALENDAR)) {
+      const view = leaf.view;
+      if (view instanceof KanbanCalendarView) await view.reloadFromSettings();
+    }
+  }
+
+  async activateView(): Promise<void> {
     const { workspace } = this.app;
 
-    let leaf = workspace.getLeavesOfType(VIEW_TYPE_KANBAN_CALENDAR)[0];
-
-    if (!leaf) {
-      if (this.settings.openLocation === 'tab') {
-        // Open in new tab
-        leaf = workspace.getLeaf('tab');
-      } else {
-        // Open in sidebar (default)
-        leaf = workspace.getRightLeaf(false)!;
-      }
-      
-      await leaf.setViewState({
-        type: VIEW_TYPE_KANBAN_CALENDAR,
-        active: true,
-      });
+    const existing = workspace.getLeavesOfType(VIEW_TYPE_KANBAN_CALENDAR)[0];
+    if (existing) {
+      workspace.revealLeaf(existing);
+      return;
     }
 
+    const leaf =
+      this.settings.openLocation === 'tab' ? workspace.getLeaf('tab') : workspace.getRightLeaf(false);
+
+    if (!leaf) {
+      new Notice('Kanban-Kalender: Kein Platz zum Öffnen gefunden.');
+      return;
+    }
+
+    await leaf.setViewState({ type: VIEW_TYPE_KANBAN_CALENDAR, active: true });
     workspace.revealLeaf(leaf);
   }
 }
 
 class KanbanCalendarSettingTab extends PluginSettingTab {
-  plugin: KanbanCalendarPlugin;
+  private readonly plugin: KanbanCalendarPlugin;
+  private availableLanes: string[] | null = null;
 
-  constructor(app: any, plugin: KanbanCalendarPlugin) {
+  constructor(app: App, plugin: KanbanCalendarPlugin) {
     super(app, plugin);
     this.plugin = plugin;
   }
 
+  /** Persists a setting and refreshes open views in one step. */
+  private async commit(reload = true): Promise<void> {
+    await this.plugin.saveSettings();
+    if (reload) await this.plugin.refreshViews();
+  }
+
   display(): void {
     const { containerEl } = this;
-
     containerEl.empty();
-
-    containerEl.createEl('h2', { text: 'Kanban-Kalender Einstellungen' });
 
     new Setting(containerEl)
       .setName('Standard Kanban-Board')
-      .setDesc('Pfad zur Standard Kanban-Board Datei (leer lassen um alle Dateien zu scannen)')
-      .addText(text => text
-        .setPlaceholder('pfad/zum/kanban-board.md')
-        .setValue(this.plugin.settings.defaultKanbanBoard)
-        .onChange(async (value) => {
-          this.plugin.settings.defaultKanbanBoard = value;
-          await this.plugin.saveSettings();
-        }));
+      .setDesc(
+        'Pfad zur Kanban-Datei. Leer lassen, um alle Notizen zu durchsuchen — ' +
+          'ein gesetzter Pfad ist deutlich schneller und wird zum Anlegen neuer Aufgaben benötigt.'
+      )
+      .addText((text) =>
+        text
+          .setPlaceholder('Boards/Schule.md')
+          .setValue(this.plugin.settings.defaultKanbanBoard)
+          .onChange(async (value) => {
+            this.plugin.settings.defaultKanbanBoard = value.trim();
+            this.availableLanes = null;
+            await this.commit();
+          })
+      );
 
     new Setting(containerEl)
-      .setName('Standard Kalender-Ansicht')
-      .setDesc('Wähle die Standard-Ansicht beim Öffnen des Kalenders')
-      .addDropdown(dropdown => dropdown
-        .addOption('week', 'Woche')
-        .addOption('month', 'Monat')
-        .addOption('year', 'Jahr')
-        .setValue(this.plugin.settings.calendarView)
-        .onChange(async (value) => {
-          this.plugin.settings.calendarView = value as 'week' | 'month' | 'year';
-          await this.plugin.saveSettings();
-        }));
-
-    new Setting(containerEl)
-      .setName('Erledigte Aufgaben anzeigen')
-      .setDesc('Ob erledigte Aufgaben im Kalender angezeigt werden sollen')
-      .addToggle(toggle => toggle
-        .setValue(this.plugin.settings.showCompletedTasks)
-        .onChange(async (value) => {
-          this.plugin.settings.showCompletedTasks = value;
-          await this.plugin.saveSettings();
-        }));
-
-    new Setting(containerEl)
-      .setName('Datumsformat')
-      .setDesc('Datumsformat für Kanban-Boards (Standard: YYYY-MM-DD)')
-      .addText(text => text
-        .setPlaceholder('YYYY-MM-DD')
-        .setValue(this.plugin.settings.dateFormat)
-        .onChange(async (value) => {
-          this.plugin.settings.dateFormat = value;
-          await this.plugin.saveSettings();
-        }));
+      .setName('Standard-Ansicht')
+      .setDesc('Ansicht beim Öffnen des Kalenders')
+      .addDropdown((dropdown) =>
+        dropdown
+          .addOption('week', 'Woche')
+          .addOption('month', 'Monat')
+          .addOption('year', 'Jahr')
+          .setValue(this.plugin.settings.calendarView)
+          .onChange(async (value) => {
+            this.plugin.settings.calendarView = value as CalendarViewMode;
+            await this.commit(false);
+          })
+      );
 
     new Setting(containerEl)
       .setName('Öffnungsort')
-      .setDesc('Wähle wo der Kanban-Kalender geöffnet werden soll')
-      .addDropdown(dropdown => dropdown
-        .addOption('sidebar', 'Seitenleiste (rechts)')
-        .addOption('tab', 'Neuer Tab')
-        .setValue(this.plugin.settings.openLocation)
-        .onChange(async (value) => {
-          this.plugin.settings.openLocation = value as 'sidebar' | 'tab';
-          await this.plugin.saveSettings();
-        }));
-
-    // List Filter Section
-    containerEl.createEl('h3', { text: 'Listen-Filter' });
-    containerEl.createEl('p', { 
-      text: 'Wähle aus, welche Kanban-Listen im Kalender angezeigt werden sollen.',
-      cls: 'setting-item-description'
-    });
-
-    // Load available lists button and display
-    new Setting(containerEl)
-      .setName('Verfügbare Listen laden')
-      .setDesc('Lade alle verfügbaren Listen aus den Kanban-Dateien')
-      .addButton(button => button
-        .setButtonText('Listen laden')
-        .onClick(async () => {
-          await this.loadAndDisplayAvailableLists(containerEl);
-        }));
-
-    // Display current filter settings
-    this.displayListFilterSettings(containerEl);
-
-    // Task Colors Section
-    containerEl.createEl('h3', { text: 'Task Farben' });
-    containerEl.createEl('p', { 
-      text: 'Konfiguriere Farben für Tasks basierend auf Tags und Status.',
-      cls: 'setting-item-description'
-    });
-
-    // Add color configuration for each existing config
-    this.plugin.settings.taskColors.forEach((colorConfig, index) => {
-      this.createColorConfigSetting(containerEl, colorConfig, index);
-    });
-
-    // Add new color config button
-    new Setting(containerEl)
-      .setName('Neue Farbkonfiguration hinzufügen')
-      .setDesc('Füge eine neue Regel für Task-Farben hinzu')
-      .addButton(button => button
-        .setButtonText('Hinzufügen')
-        .onClick(async () => {
-          this.plugin.settings.taskColors.push({
-            status: 'in-progress',
-            color: '#2196f3'
-          });
-          await this.plugin.saveSettings();
-          this.display(); // Refresh the settings display
-        }));
-  }
-
-  private async loadAndDisplayAvailableLists(containerEl: HTMLElement): Promise<void> {
-    try {
-      // Import KanbanParser
-      const { KanbanParser } = await import('./parser/kanban-parser');
-      const parser = new KanbanParser(this.app.vault);
-      
-      const availableLists = await parser.getAllAvailableLists(
-        this.plugin.settings.defaultKanbanBoard || undefined
+      .setDesc('Wo der Kalender geöffnet wird')
+      .addDropdown((dropdown) =>
+        dropdown
+          .addOption('sidebar', 'Seitenleiste (rechts)')
+          .addOption('tab', 'Neuer Tab')
+          .setValue(this.plugin.settings.openLocation)
+          .onChange(async (value) => {
+            this.plugin.settings.openLocation = value as 'sidebar' | 'tab';
+            await this.commit(false);
+          })
       );
-      
-      // Find or create the lists container
-      let listsContainer = containerEl.querySelector('.available-lists-container') as HTMLElement;
-      if (!listsContainer) {
-        listsContainer = containerEl.createDiv('available-lists-container');
-      } else {
-        listsContainer.empty();
-      }
-      
-      if (availableLists.length === 0) {
-        listsContainer.createEl('p', { text: 'Keine Listen gefunden. Stelle sicher, dass deine Kanban-Dateien ## Überschriften haben.' });
-        return;
-      }
-      
-      listsContainer.createEl('h4', { text: 'Verfügbare Listen:' });
-      
-      availableLists.forEach(listName => {
-        const listSetting = new Setting(listsContainer)
-          .setName(listName)
-          .setDesc('Wähle aus, ob diese Liste im Kalender angezeigt werden soll');
-        
-        // Include checkbox
-        listSetting.addToggle(toggle => {
-          const isIncluded = this.plugin.settings.includedLists.includes(listName);
-          const isExcluded = this.plugin.settings.excludedLists.includes(listName);
-          
-          // If neither included nor excluded, default to included
-          const shouldBeChecked = isIncluded || (!isIncluded && !isExcluded);
-          
-          toggle
-            .setValue(shouldBeChecked)
-            .onChange(async (value) => {
-              if (value) {
-                // Include this list
-                if (!this.plugin.settings.includedLists.includes(listName)) {
-                  this.plugin.settings.includedLists.push(listName);
-                }
-                // Remove from excluded if it was there
-                const excludedIndex = this.plugin.settings.excludedLists.indexOf(listName);
-                if (excludedIndex > -1) {
-                  this.plugin.settings.excludedLists.splice(excludedIndex, 1);
-                }
-              } else {
-                // Exclude this list
-                if (!this.plugin.settings.excludedLists.includes(listName)) {
-                  this.plugin.settings.excludedLists.push(listName);
-                }
-                // Remove from included if it was there
-                const includedIndex = this.plugin.settings.includedLists.indexOf(listName);
-                if (includedIndex > -1) {
-                  this.plugin.settings.includedLists.splice(includedIndex, 1);
-                }
-              }
-              await this.plugin.saveSettings();
-            });
-        });
-      });
-      
-    } catch (error) {
-      console.error('Error loading available lists:', error);
-      const errorContainer = containerEl.createDiv();
-      errorContainer.createEl('p', { text: 'Fehler beim Laden der Listen. Siehe Konsole für Details.' });
-    }
+
+    new Setting(containerEl)
+      .setName('Erledigte Aufgaben anzeigen')
+      .addToggle((toggle) =>
+        toggle.setValue(this.plugin.settings.showCompletedTasks).onChange(async (value) => {
+          this.plugin.settings.showCompletedTasks = value;
+          await this.commit();
+        })
+      );
+
+    new Setting(containerEl)
+      .setName('Unteraufgaben als eigene Einträge')
+      .setDesc(
+        'Aus: Unteraufgaben zählen nur als Fortschritt auf der Karte (empfohlen). ' +
+          'An: jede Unteraufgabe erscheint einzeln im Kalender.'
+      )
+      .addToggle((toggle) =>
+        toggle.setValue(this.plugin.settings.showSubtasks).onChange(async (value) => {
+          this.plugin.settings.showSubtasks = value;
+          await this.commit();
+        })
+      );
+
+    this.displayLaneFilter(containerEl);
+    this.displayTaskColors(containerEl);
   }
 
-  private displayListFilterSettings(containerEl: HTMLElement): void {
+  private displayLaneFilter(containerEl: HTMLElement): void {
+    new Setting(containerEl).setName('Listen-Filter').setHeading();
+
     const { includedLists, excludedLists } = this.plugin.settings;
-    
-    if (includedLists.length > 0 || excludedLists.length > 0) {
-      const filterContainer = containerEl.createDiv('list-filter-summary');
-      filterContainer.createEl('h4', { text: 'Aktuelle Filter-Einstellungen:' });
-      
-      if (includedLists.length > 0) {
-        const includedEl = filterContainer.createEl('p');
-        includedEl.createEl('strong', { text: 'Eingeschlossene Listen: ' });
-        includedEl.createSpan({ text: includedLists.join(', ') });
-      }
-      
-      if (excludedLists.length > 0) {
-        const excludedEl = filterContainer.createEl('p');
-        excludedEl.createEl('strong', { text: 'Ausgeschlossene Listen: ' });
-        excludedEl.createSpan({ text: excludedLists.join(', ') });
-      }
-      
-      // Clear filters button
-      new Setting(filterContainer)
-        .setName('Filter zurücksetzen')
-        .setDesc('Alle Listen-Filter entfernen')
-        .addButton(button => button
-          .setButtonText('Zurücksetzen')
+    const active = includedLists.length > 0 || excludedLists.length > 0;
+
+    new Setting(containerEl)
+      .setName('Verfügbare Listen')
+      .setDesc(
+        active
+          ? `Aktiv: ${includedLists.length} eingeschlossen, ${excludedLists.length} ausgeschlossen.`
+          : 'Ohne Auswahl werden alle Listen angezeigt.'
+      )
+      .addButton((button) =>
+        button.setButtonText('Listen laden').onClick(async () => {
+          await this.loadLanes();
+          this.display();
+        })
+      )
+      .addButton((button) =>
+        button
+          .setButtonText('Filter zurücksetzen')
+          .setDisabled(!active)
           .onClick(async () => {
             this.plugin.settings.includedLists = [];
             this.plugin.settings.excludedLists = [];
-            await this.plugin.saveSettings();
-            this.display(); // Refresh the settings display
-          }));
+            await this.commit();
+            this.display();
+          })
+      );
+
+    if (!this.availableLanes) return;
+
+    if (this.availableLanes.length === 0) {
+      containerEl.createEl('p', {
+        text: 'Keine Listen gefunden. Kanban-Listen sind Überschriften der Form "## Name".',
+        cls: 'setting-item-description',
+      });
+      return;
+    }
+
+    for (const lane of this.availableLanes) {
+      const isExcluded = excludedLists.includes(lane);
+      new Setting(containerEl).setName(lane).addToggle((toggle) =>
+        toggle.setValue(!isExcluded).onChange(async (value) => {
+          const settings = this.plugin.settings;
+          settings.includedLists = settings.includedLists.filter((name) => name !== lane);
+          settings.excludedLists = settings.excludedLists.filter((name) => name !== lane);
+          if (value) {
+            settings.includedLists.push(lane);
+          } else {
+            settings.excludedLists.push(lane);
+          }
+          await this.commit();
+        })
+      );
     }
   }
 
-  private createColorConfigSetting(containerEl: HTMLElement, colorConfig: any, index: number): void {
-    const setting = new Setting(containerEl)
-      .setName(`Farbkonfiguration ${index + 1}`)
-      .setDesc('Tag (optional), Status und Farbe für Tasks');
+  private async loadLanes(): Promise<void> {
+    try {
+      const repository = new TaskRepository(this.app.vault);
+      this.availableLanes = await repository.listLanes(
+        this.plugin.settings.defaultKanbanBoard || undefined
+      );
+    } catch (error) {
+      reportError('Could not read lane names', error);
+      new Notice('Listen konnten nicht gelesen werden.');
+      this.availableLanes = [];
+    }
+  }
 
-    // Tag input (optional)
-    setting.addText(text => text
-      .setPlaceholder('Tag (optional, z.B. #Unterricht)')
-      .setValue(colorConfig.tag || '')
-      .onChange(async (value) => {
-        if (value.trim()) {
-          this.plugin.settings.taskColors[index].tag = value.trim();
-        } else {
-          delete this.plugin.settings.taskColors[index].tag;
-        }
-        await this.plugin.saveSettings();
-      }));
+  private displayTaskColors(containerEl: HTMLElement): void {
+    new Setting(containerEl).setName('Aufgaben-Farben').setHeading();
+    containerEl.createEl('p', {
+      text: 'Die erste passende Regel gewinnt. Regeln mit Tag werden vor Regeln ohne Tag geprüft.',
+      cls: 'setting-item-description',
+    });
 
-    // Status dropdown
-    setting.addDropdown(dropdown => dropdown
-      .addOption('in-progress', 'In Bearbeitung')
-      .addOption('completed', 'Erledigt')
-      .setValue(colorConfig.status)
-      .onChange(async (value) => {
-        this.plugin.settings.taskColors[index].status = value as 'completed' | 'in-progress';
-        await this.plugin.saveSettings();
-      }));
+    this.plugin.settings.taskColors.forEach((colorConfig, index) => {
+      this.createColorSetting(containerEl, colorConfig, index);
+    });
 
-    // Color input
-    setting.addColorPicker(colorPicker => colorPicker
-      .setValue(colorConfig.color)
-      .onChange(async (value) => {
-        this.plugin.settings.taskColors[index].color = value;
-        await this.plugin.saveSettings();
-      }));
+    new Setting(containerEl).addButton((button) =>
+      button
+        .setButtonText('Farbregel hinzufügen')
+        .setCta()
+        .onClick(async () => {
+          this.plugin.settings.taskColors.push({ status: 'in-progress', color: '#2196f3' });
+          await this.commit(false);
+          this.display();
+        })
+    );
+  }
 
-    // Delete button
-    setting.addButton(button => button
-      .setButtonText('Löschen')
-      .setWarning()
-      .onClick(async () => {
-        this.plugin.settings.taskColors.splice(index, 1);
-        await this.plugin.saveSettings();
-        this.display(); // Refresh the settings display
-      }));
+  private createColorSetting(
+    containerEl: HTMLElement,
+    colorConfig: TaskColorConfig,
+    index: number
+  ): void {
+    new Setting(containerEl)
+      .setName(`Regel ${index + 1}`)
+      .addText((text) =>
+        text
+          .setPlaceholder('#Tag (optional)')
+          .setValue(colorConfig.tag ?? '')
+          .onChange(async (value) => {
+            const trimmed = value.trim();
+            if (trimmed) {
+              this.plugin.settings.taskColors[index].tag = trimmed;
+            } else {
+              delete this.plugin.settings.taskColors[index].tag;
+            }
+            await this.commit(false);
+          })
+      )
+      .addDropdown((dropdown) =>
+        dropdown
+          .addOption('in-progress', 'Offen')
+          .addOption('completed', 'Erledigt')
+          .setValue(colorConfig.status)
+          .onChange(async (value) => {
+            this.plugin.settings.taskColors[index].status = value as TaskColorConfig['status'];
+            await this.commit(false);
+          })
+      )
+      .addColorPicker((picker) =>
+        picker.setValue(colorConfig.color).onChange(async (value) => {
+          this.plugin.settings.taskColors[index].color = value;
+          await this.commit(false);
+        })
+      )
+      .addExtraButton((button) =>
+        button
+          .setIcon('trash-2')
+          .setTooltip('Regel löschen')
+          .onClick(async () => {
+            this.plugin.settings.taskColors.splice(index, 1);
+            await this.commit(false);
+            this.display();
+          })
+      );
   }
 }
