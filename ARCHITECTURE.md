@@ -20,13 +20,13 @@ src/
     ics-export.ts      tasks → iCalendar               pure
     ics-source.ts      fetching and caching            impure
   ui/                  React components and the Obsidian view
-  i18n/                translations, English by default
+  i18n/                translations: en (fallback), de, fr, es
 tests/                 one file per module
 ```
 
 Everything above marked *pure* takes strings and objects and returns strings and
 objects. No `import { … } from 'obsidian'`, no `window`, no clock beyond what is
-passed in. That is what lets 305 tests run in half a second without a vault, an
+passed in. That is what lets 335 tests run in half a second without a vault, an
 Obsidian install or a DOM.
 
 The two impure files, `task-repository.ts` and `ics-source.ts`, are thin: they
@@ -125,3 +125,9 @@ development targets — the compiled files are passed by name rather than as a
 glob, because glob patterns in `node --test` only work from Node 21.
 
 Every bug listed in `REVIEW.md` has a test named after the behaviour it broke.
+
+Translations are covered structurally rather than by eye: a test asserts that
+each locale defines every key English defines, defines nothing English does not,
+leaves nothing blank, and preserves every `{placeholder}`. Adding a string
+without translating it therefore fails the build, which is the only way a
+four-language UI stays honest over time.

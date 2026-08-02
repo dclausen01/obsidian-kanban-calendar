@@ -22,47 +22,91 @@ export interface RecurrenceRule {
 /** Upper bound on generated occurrences per card. */
 const MAX_OCCURRENCES = 400;
 
+/**
+ * Weekday names in every supported language, keyed after normalisation.
+ *
+ * Two-letter abbreviations collide across languages and are therefore only
+ * accepted where every language agrees:
+ *
+ *   `di` is German Dienstag (Tuesday), but French *dimanche* is Sunday
+ *   `do` is German Donnerstag (Thursday), but Spanish *domingo* is Sunday
+ *
+ * Both keep their German meaning, which is what existing boards rely on.
+ * French and Spanish Sunday must be written `dim` / `dimanche` and
+ * `dom` / `domingo`; those three-letter forms are unambiguous.
+ */
 const WEEKDAY_NAMES: Record<string, number> = {
+  // Sunday
   so: 0, son: 0, sonntag: 0, su: 0, sun: 0, sunday: 0,
+  dim: 0, dimanche: 0, dom: 0, domingo: 0,
+  // Monday
   mo: 1, mon: 1, montag: 1, monday: 1,
+  lu: 1, lun: 1, lundi: 1, lunes: 1,
+  // Tuesday
   di: 2, die: 2, dienstag: 2, tu: 2, tue: 2, tuesday: 2,
+  ma: 2, mar: 2, mardi: 2, martes: 2,
+  // Wednesday
   mi: 3, mit: 3, mittwoch: 3, we: 3, wed: 3, wednesday: 3,
+  me: 3, mer: 3, mercredi: 3, mie: 3, miercoles: 3,
+  // Thursday
   do: 4, don: 4, donnerstag: 4, th: 4, thu: 4, thursday: 4,
+  je: 4, jeu: 4, jeudi: 4, ju: 4, jue: 4, jueves: 4,
+  // Friday
   fr: 5, fre: 5, freitag: 5, fri: 5, friday: 5,
+  ve: 5, ven: 5, vendredi: 5, vi: 5, vie: 5, viernes: 5,
+  // Saturday
   sa: 6, sam: 6, samstag: 6, sat: 6, saturday: 6,
+  samedi: 6, sab: 6, sabado: 6,
 };
 
 /**
- * Reads a human-written repeat rule.
+ * Folds a rule down to lowercase ASCII.
  *
- * Accepts what a person would actually type on a card, in German or English:
- * `woche`, `alle 2 wochen`, `every 3 days`, `werktags`, `mo,mi,fr`.
+ * German umlauts become their two-letter spelling first (`täglich` →
+ * `taeglich`), then every remaining diacritic is dropped, so `année`,
+ * `miércoles` and `año` reduce to plain letters. That matters beyond tidiness:
+ * `\b` is an ASCII word boundary, so `\baño\b` would never match.
  */
-export function parseRecurrence(text: string): RecurrenceRule | null {
-  const normalised = text
+function normalise(text: string): string {
+  return text
     .toLowerCase()
     .trim()
     .replace(/ä/g, 'ae')
     .replace(/ö/g, 'oe')
-    .replace(/ü/g, 'ue');
+    .replace(/ü/g, 'ue')
+    .normalize('NFD')
+    .replace(/\p{Diacritic}/gu, '');
+}
+
+/**
+ * Reads a human-written repeat rule.
+ *
+ * Accepts what a person would actually type on a card, in any of the languages
+ * the plugin speaks: `woche`, `alle 2 wochen`, `every 3 days`, `werktags`,
+ * `toutes les 2 semaines`, `jours ouvrés`, `cada 3 meses`, `mo,mi,fr`.
+ */
+export function parseRecurrence(text: string): RecurrenceRule | null {
+  const normalised = normalise(text);
   if (!normalised) return null;
 
-  if (/\b(werktags|wochentags|weekdays?)\b/.test(normalised)) {
+  // Checked first: "jours ouvrés" and "días laborables" also contain a word
+  // that the daily pattern would otherwise claim.
+  if (/\b(werktags|wochentags|weekdays?|ouvres?|ouvrables?|laborables?|habil(?:es)?)\b/.test(normalised)) {
     return { kind: 'weekdays', interval: 1 };
   }
 
   const interval = Number(normalised.match(/\b(\d+)\b/)?.[1] ?? 1) || 1;
 
-  if (/\b(taeglich|tag|tage|tagen|daily|days?)\b/.test(normalised)) {
+  if (/\b(taeglich|tag|tage|tagen|daily|days?|quotidiennes?|quotidiens?|jours?|diari[ao]s?|dias?)\b/.test(normalised)) {
     return { kind: 'daily', interval };
   }
-  if (/\b(woechentlich|woche|wochen|weekly|weeks?)\b/.test(normalised)) {
+  if (/\b(woechentlich|woche|wochen|weekly|weeks?|hebdomadaires?|semaines?|semanal(?:es)?|semanas?)\b/.test(normalised)) {
     return { kind: 'weekly', interval };
   }
-  if (/\b(monatlich|monat|monate|monaten|monthly|months?)\b/.test(normalised)) {
+  if (/\b(monatlich|monat|monate|monaten|monthly|months?|mensuelles?|mensuels?|mois|mensual(?:es)?|mes|meses)\b/.test(normalised)) {
     return { kind: 'monthly', interval };
   }
-  if (/\b(jaehrlich|jahr|jahre|jahren|yearly|annually|years?)\b/.test(normalised)) {
+  if (/\b(jaehrlich|jahr|jahre|jahren|yearly|annually|years?|annuelles?|annuels?|ans?|annees?|anual(?:es)?|anos?)\b/.test(normalised)) {
     return { kind: 'yearly', interval };
   }
 

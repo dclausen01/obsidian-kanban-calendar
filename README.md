@@ -30,6 +30,8 @@ calendar, and writes date and time changes back into the markdown.
 - **Repeating cards**, expanded for display only — nothing is written back.
 - **Reads the Tasks plugin and Dataview syntax** as well as its own.
 - **ICS export** so a phone calendar can subscribe to the board.
+- **English, German, French and Spanish**, following Obsidian's own language
+  setting.
 
 ## Card syntax
 
@@ -66,8 +68,18 @@ or on an indented line below it — anywhere inside the card's block.
 | `#tag` | tags, including umlauts and nested tags like `#school/year12` |
 | `[[Note]]` | linked note, reachable from the task dialog |
 
-Repeat rules accept what a person would write, in German or English: `woche`,
-`alle 2 wochen`, `every 3 days`, `täglich`, `monatlich`, `werktags`, `mo,mi,fr`.
+Repeat rules accept what a person would write, in any of the four languages:
+
+| | daily | weekly | monthly | yearly | working days |
+|---|---|---|---|---|---|
+| English | `daily`, `every 3 days` | `weekly`, `every 2 weeks` | `monthly` | `yearly` | `weekdays` |
+| Deutsch | `täglich` | `woche`, `alle 2 wochen` | `monatlich` | `jährlich` | `werktags` |
+| Français | `quotidien` | `toutes les 2 semaines` | `mensuel` | `annuel` | `jours ouvrés` |
+| Español | `diario`, `cada día` | `cada 2 semanas` | `mensual` | `anual` | `días laborables` |
+
+Weekday lists work too: `mo,mi,fr`, `lun,mer,ven`, `lunes miércoles viernes`.
+One caveat — `di` and `do` keep their German meaning (Dienstag, Donnerstag), so
+French and Spanish Sunday must be written `dim`/`dimanche` and `dom`/`domingo`.
 
 Cards written for the **Tasks plugin** (`⏳ 2025-06-20`, `📅 2025-06-30`,
 `🔁 every week`) and **Dataview** (`[scheduled:: 2025-06-20]`, `[due:: …]`) are
@@ -105,7 +117,7 @@ npm run build
 | Open in | Right sidebar or a new tab. |
 | Show completed tasks | Initial state of the filter bar's toggle. |
 | Subtasks as separate entries | Off, subtasks count towards the card's progress; on, each appears on its own. |
-| Federal state for public holidays | Which regional holidays to shade. |
+| German federal state for public holidays | Which regional holidays to shade. |
 | Daily budget | Hours a day should hold before the workload bar marks it overloaded. 0 hides the bar. |
 | Duration without a time | What an untimed task contributes to the workload. |
 | Export file | Where "Export tasks as ICS" writes. |
@@ -116,6 +128,25 @@ npm run build
 School holidays are not computed — they are set per state, per year. Subscribe
 to them as an ICS calendar; [openholidaysapi.org](https://openholidaysapi.org)
 publishes them for every German state.
+
+## Languages
+
+The interface follows Obsidian's own language setting: **English**, **Deutsch**,
+**Français** and **Español**. Anything else falls back to English, string by
+string, so a partial translation can never leave the UI blank.
+
+Dates, weekday and month names come from the runtime locale, so they are correct
+in languages the plugin itself does not translate.
+
+The **card syntax stays the same in every language**. `@{…}`, `@bis{…}`,
+`@faellig{…}` and `@wdh{…}` — with the English aliases `@until{…}`, `@due{…}`
+and `@repeat{…}` — are what gets written into your markdown, so a board stays
+readable no matter which language its author uses. Only the repeat *values* are
+multilingual, since those are prose.
+
+Adding a language means one file in `src/i18n/` and one line in its registry. A
+test asserts that every locale covers every key and keeps every `{placeholder}`,
+so an untranslated addition fails the build rather than surfacing months later.
 
 ## Commands
 
@@ -129,7 +160,7 @@ publishes them for every German state.
 npm install
 npm run dev        # watch build
 npm run build      # type check + production bundle
-npm test           # 305 tests, no test framework required
+npm test           # 335 tests, no test framework required
 npm run typecheck
 npm run lint
 ```
