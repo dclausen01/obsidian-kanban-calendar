@@ -1,14 +1,20 @@
 /**
- * Compiles `tests/*.test.ts` into `.test-build/` so that `node --test` can run
- * them.
+ * Compiles `tests/*.test.ts` into `.test-build/` and runs them with
+ * `node --test`.
  *
  * Deliberately built on the esbuild that the plugin already depends on rather
  * than on a test framework: no extra dependencies, and it works on every Node
  * version that Obsidian development targets (no reliance on native TypeScript
  * stripping, which only exists from Node 22.6).
+ *
+ * The compiled files are handed to `node --test` by name rather than as a glob:
+ * glob patterns in positional arguments only work from Node 21, and CI runs on
+ * the oldest version the project supports.
  */
+import { spawnSync } from 'node:child_process';
 import { readdirSync, rmSync } from 'node:fs';
 import path from 'node:path';
+import process from 'node:process';
 import esbuild from 'esbuild';
 
 const TEST_DIR = 'tests';
@@ -39,3 +45,12 @@ await esbuild.build({
   external: ['obsidian'],
   logLevel: 'warning',
 });
+
+if (process.argv.includes('--build-only')) process.exit(0);
+
+const compiled = entryPoints.map((file) =>
+  path.join(OUT_DIR, `${path.basename(file, '.ts')}.mjs`)
+);
+
+const result = spawnSync(process.execPath, ['--test', ...compiled], { stdio: 'inherit' });
+process.exit(result.status ?? 1);

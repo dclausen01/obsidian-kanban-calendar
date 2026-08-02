@@ -119,8 +119,9 @@ to — so virtual copies are not draggable and cannot be ticked off.
 ## Testing
 
 `scripts/build-tests.mjs` compiles `tests/*.test.ts` with the esbuild that the
-plugin already depends on, and `node --test` runs the result. No test framework,
-no extra dependency, and it works on any Node version Obsidian development
-targets.
+plugin already depends on, then runs the result through `node --test`. No test
+framework, no extra dependency, and it works on any Node version Obsidian
+development targets — the compiled files are passed by name rather than as a
+glob, because glob patterns in `node --test` only work from Node 21.
 
 Every bug listed in `REVIEW.md` has a test named after the behaviour it broke.
