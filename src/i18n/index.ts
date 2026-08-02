@@ -6,11 +6,17 @@
  */
 import { de } from './de';
 import { en } from './en';
+import { es } from './es';
+import { fr } from './fr';
 
 export type TranslationKey = keyof typeof en;
 export type Translations = Record<TranslationKey, string>;
 
-const LOCALES: Record<string, Translations> = { en, de };
+/**
+ * Keyed by the base language tag. Obsidian reports regional variants such as
+ * `pt-BR`, so {@link detectLocale} strips the region before looking up.
+ */
+const LOCALES: Record<string, Translations> = { en, de, es, fr };
 
 /**
  * The language Obsidian is running in.
@@ -51,7 +57,12 @@ export function t(key: TranslationKey, values?: Record<string, string | number>)
   );
 }
 
-/** Exposed for tests and for the settings tab's language note. */
+/** The locales that have a translation table, English first. */
 export function availableLocales(): string[] {
   return Object.keys(LOCALES);
+}
+
+/** The translation table for a locale, for tests and tooling. */
+export function translationsFor(locale: string): Translations | undefined {
+  return LOCALES[locale];
 }

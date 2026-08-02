@@ -40,6 +40,69 @@ describe('parseRecurrence', () => {
     assert.equal(parseRecurrence('gelegentlich'), null);
     assert.equal(parseRecurrence(''), null);
   });
+
+  it('reads the French words', () => {
+    assert.deepEqual(parseRecurrence('quotidien'), { kind: 'daily', interval: 1 });
+    assert.deepEqual(parseRecurrence('hebdomadaire'), { kind: 'weekly', interval: 1 });
+    assert.deepEqual(parseRecurrence('mensuel'), { kind: 'monthly', interval: 1 });
+    assert.deepEqual(parseRecurrence('annuel'), { kind: 'yearly', interval: 1 });
+    assert.deepEqual(parseRecurrence('toutes les 2 semaines'), { kind: 'weekly', interval: 2 });
+    assert.deepEqual(parseRecurrence('tous les 3 mois'), { kind: 'monthly', interval: 3 });
+  });
+
+  it('reads the Spanish words', () => {
+    assert.deepEqual(parseRecurrence('diario'), { kind: 'daily', interval: 1 });
+    assert.deepEqual(parseRecurrence('semanal'), { kind: 'weekly', interval: 1 });
+    assert.deepEqual(parseRecurrence('mensual'), { kind: 'monthly', interval: 1 });
+    assert.deepEqual(parseRecurrence('anual'), { kind: 'yearly', interval: 1 });
+    assert.deepEqual(parseRecurrence('cada 2 semanas'), { kind: 'weekly', interval: 2 });
+    assert.deepEqual(parseRecurrence('cada 3 meses'), { kind: 'monthly', interval: 3 });
+  });
+
+  it('reads accented words, which an ASCII word boundary would miss', () => {
+    // `\baño\b` never matches, because ñ is not an ASCII word character.
+    assert.deepEqual(parseRecurrence('cada año'), { kind: 'yearly', interval: 1 });
+    assert.deepEqual(parseRecurrence('chaque année'), { kind: 'yearly', interval: 1 });
+    assert.deepEqual(parseRecurrence('cada día'), { kind: 'daily', interval: 1 });
+  });
+
+  it('reads working days in French and Spanish', () => {
+    // "jours ouvrés" also contains "jours"; the weekday rule has to win.
+    assert.deepEqual(parseRecurrence('jours ouvrés'), { kind: 'weekdays', interval: 1 });
+    assert.deepEqual(parseRecurrence('días laborables'), { kind: 'weekdays', interval: 1 });
+  });
+
+  it('reads French and Spanish weekday lists', () => {
+    assert.deepEqual(parseRecurrence('lun,mer,ven'), { kind: 'byday', interval: 1, days: [1, 3, 5] });
+    assert.deepEqual(parseRecurrence('lunes miércoles viernes'), {
+      kind: 'byday',
+      interval: 1,
+      days: [1, 3, 5],
+    });
+    assert.deepEqual(parseRecurrence('mar jue'), { kind: 'byday', interval: 1, days: [2, 4] });
+  });
+
+  it('keeps the German meaning of the ambiguous two-letter days', () => {
+    // `di` is Dienstag here, not dimanche; `do` is Donnerstag, not domingo.
+    // Existing boards depend on this, so Sunday needs the longer form.
+    assert.deepEqual(parseRecurrence('di'), { kind: 'byday', interval: 1, days: [2] });
+    assert.deepEqual(parseRecurrence('do'), { kind: 'byday', interval: 1, days: [4] });
+    assert.deepEqual(parseRecurrence('dim'), { kind: 'byday', interval: 1, days: [0] });
+    assert.deepEqual(parseRecurrence('dom'), { kind: 'byday', interval: 1, days: [0] });
+  });
+
+  it('agrees across languages where the abbreviations agree', () => {
+    for (const [input, day] of [
+      ['mi', 3],
+      ['mie', 3],
+      ['me', 3],
+      ['sa', 6],
+      ['sam', 6],
+      ['sab', 6],
+    ] as const) {
+      assert.deepEqual(parseRecurrence(input)?.days, [day], `${input}`);
+    }
+  });
 });
 
 describe('expandRecurrence', () => {

@@ -1,6 +1,6 @@
 {
   "name": "obsidian-kanban-calendar",
-  "version": "2.0.0",
+  "version": "2.1.0",
   "description": "A calendar for Obsidian Kanban board tasks with an hour grid, drag-to-schedule and calendar subscriptions",
   "main": "main.js",
   "scripts": {

@@ -122,7 +122,7 @@ export const en = {
   'settings.showSubtasks': 'Subtasks as separate entries',
   'settings.showSubtasksDesc':
     'Off: subtasks only count towards the card\'s progress (recommended). On: every subtask appears in the calendar.',
-  'settings.holidayRegion': 'Federal state for public holidays',
+  'settings.holidayRegion': 'German federal state for public holidays',
   'settings.holidayRegionDesc':
     'Public holidays are computed offline and shaded in the calendar. School holidays can be added as a calendar subscription (see below).',
   'settings.holidayNationwide': 'Nationwide holidays only',

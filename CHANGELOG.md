@@ -3,6 +3,33 @@
 All notable changes to this plugin are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [2.1.0] — 2026-08-02
+
+### Added
+
+- French and Spanish translations alongside English and German. The interface
+  follows Obsidian's own language setting and falls back to English per string,
+  so a partial translation cannot blank the UI.
+- Repeat rules are readable in all four languages: `quotidien`,
+  `toutes les 2 semaines`, `jours ouvrés`, `diario`, `cada 3 meses`,
+  `días laborables`, plus French and Spanish weekday names.
+- A test that every locale covers every key, keeps every `{placeholder}` and
+  carries no stale keys, so an untranslated addition fails the build.
+
+### Fixed
+
+- Accented repeat rules were never recognised: `\b` is an ASCII word boundary,
+  so `\baño\b` could not match. Rules are now folded to ASCII before matching,
+  German umlauts keeping their two-letter spelling.
+
+### Notes
+
+- `di` and `do` keep their German meaning (Tuesday, Thursday) rather than being
+  read as *dimanche* or *domingo*, because existing boards depend on it. French
+  and Spanish Sunday is `dim`/`dimanche` and `dom`/`domingo`.
+- The card syntax is unchanged and stays language-independent, so boards remain
+  portable between users.
+
 ## [2.0.0] — 2026-08-02
 
 A rewrite of the parser, the write path and the calendar UI, plus the features
