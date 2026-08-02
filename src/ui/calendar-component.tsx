@@ -1,10 +1,11 @@
 import React, { useCallback, useMemo, useState } from 'react';
 
 import { shiftMonth, shiftYear, addDays } from '../calendar/date-utils';
-import { buildTaskIndex, tasksOn } from '../calendar/task-index';
+import { backlogTasks, buildTaskIndex, tasksOn } from '../calendar/task-index';
 import type { NewTaskOptions, TaskUpdate } from '../parser/task-writer';
 import { minutesToTime, timeToMinutes } from '../syntax';
 import type { CalendarViewMode, KanbanTask, TaskColorConfig } from '../types';
+import { BacklogPanel } from './components/BacklogPanel';
 import { CalendarHeader } from './components/CalendarHeader';
 import { DayTasksModal } from './components/DayTasksModal';
 import { MonthView } from './components/MonthView';
@@ -19,10 +20,13 @@ export interface CalendarComponentProps {
   initialView: CalendarViewMode;
   /** Lane names offered in the create dialog. */
   lanes?: readonly string[];
+  /** Whether the backlog panel starts open, remembered across sessions. */
+  backlogOpen?: boolean;
   onOpenFile(task: KanbanTask): void;
   onOpenLinkedNote(noteName: string): void;
   onTaskUpdate(task: KanbanTask, update: TaskUpdate): void;
   onTaskCreate(options: NewTaskOptions): void;
+  onBacklogToggle?(open: boolean): void;
 }
 
 interface NewTaskDraft {
@@ -43,18 +47,22 @@ export function CalendarComponent({
   taskColors,
   initialView,
   lanes = [],
+  backlogOpen: initialBacklogOpen = false,
   onOpenFile,
   onOpenLinkedNote,
   onTaskUpdate,
   onTaskCreate,
+  onBacklogToggle,
 }: CalendarComponentProps): React.ReactElement {
   const [view, setView] = useState<CalendarViewMode>(initialView);
   const [date, setDate] = useState<Date>(() => new Date());
   const [selectedTaskId, setSelectedTaskId] = useState<string | null>(null);
   const [draft, setDraft] = useState<NewTaskDraft | null>(null);
   const [dayDetail, setDayDetail] = useState<string | null>(null);
+  const [backlogOpen, setBacklogOpen] = useState(initialBacklogOpen);
 
   const index = useMemo(() => buildTaskIndex(tasks), [tasks]);
+  const backlog = useMemo(() => backlogTasks(tasks), [tasks]);
   const byId = useMemo(() => new Map(tasks.map((task) => [task.id, task])), [tasks]);
 
   // Resolved from the live list, so an edit is reflected without the modal
@@ -117,13 +125,50 @@ export function CalendarComponent({
     [onTaskUpdate]
   );
 
+  /** Removes a card's schedule when it is dragged back into the backlog. */
+  const unschedule = useCallback(
+    (taskId: string) => {
+      const task = byId.get(taskId);
+      if (!task?.date) return;
+      onTaskUpdate(task, { date: null, endDate: null, time: null });
+    },
+    [byId, onTaskUpdate]
+  );
+
+  const toggleBacklog = useCallback(() => {
+    setBacklogOpen((open) => {
+      onBacklogToggle?.(!open);
+      return !open;
+    });
+  }, [onBacklogToggle]);
+
   const openCreate = useCallback((iso: string, time?: string) => setDraft({ date: iso, time }), []);
 
   return (
     <div className="kanban-calendar">
-      <CalendarHeader view={view} date={date} onViewChange={setView} onNavigate={navigate} />
+      <CalendarHeader
+        view={view}
+        date={date}
+        backlogOpen={backlogOpen}
+        backlogCount={backlog.length}
+        onViewChange={setView}
+        onNavigate={navigate}
+        onToggleBacklog={toggleBacklog}
+      />
 
-      <div className="kanban-calendar-body">
+      <div className={`kanban-calendar-body${backlogOpen ? ' has-backlog' : ''}`}>
+        {backlogOpen && (
+          <BacklogPanel
+            tasks={backlog}
+            colors={taskColors}
+            lanes={lanes}
+            onSelectTask={(task) => setSelectedTaskId(task.id)}
+            onUnschedule={unschedule}
+            onClose={toggleBacklog}
+          />
+        )}
+
+        <div className="kanban-calendar-main">
         {view === 'week' && (
           <WeekView
             date={date}
@@ -155,6 +200,7 @@ export function CalendarComponent({
             }}
           />
         )}
+        </div>
       </div>
 
       {selectedTask && (

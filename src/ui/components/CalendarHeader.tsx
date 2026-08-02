@@ -6,8 +6,11 @@ import type { CalendarViewMode } from '../../types';
 export interface CalendarHeaderProps {
   view: CalendarViewMode;
   date: Date;
+  backlogOpen: boolean;
+  backlogCount: number;
   onViewChange(view: CalendarViewMode): void;
   onNavigate(direction: -1 | 0 | 1): void;
+  onToggleBacklog(): void;
 }
 
 const VIEW_LABELS: Array<[CalendarViewMode, string]> = [
@@ -39,12 +42,24 @@ function headerTitle(view: CalendarViewMode, date: Date): string {
 export function CalendarHeader({
   view,
   date,
+  backlogOpen,
+  backlogCount,
   onViewChange,
   onNavigate,
+  onToggleBacklog,
 }: CalendarHeaderProps): React.ReactElement {
   return (
     <div className="kanban-calendar-header">
       <div className="kanban-calendar-nav">
+        <button
+          type="button"
+          className={backlogOpen ? 'is-active' : ''}
+          onClick={onToggleBacklog}
+          aria-pressed={backlogOpen}
+          title="Ungeplante Aufgaben ein-/ausblenden"
+        >
+          Ungeplant{backlogCount > 0 ? ` (${backlogCount})` : ''}
+        </button>
         <button type="button" onClick={() => onNavigate(-1)} aria-label="Zurück">
           ‹
         </button>

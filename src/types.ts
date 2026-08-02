@@ -69,6 +69,8 @@ export interface KanbanCalendarSettings {
   showCompletedTasks: boolean;
   /** Show indented checkbox lines as calendar entries of their own. */
   showSubtasks: boolean;
+  /** Whether the backlog panel is open, remembered across sessions. */
+  showBacklog: boolean;
   taskColors: TaskColorConfig[];
   openLocation: 'sidebar' | 'tab';
   /** Empty means: every list is included. */
@@ -85,6 +87,7 @@ export const DEFAULT_SETTINGS: KanbanCalendarSettings = {
   calendarView: 'month',
   showCompletedTasks: true,
   showSubtasks: false,
+  showBacklog: false,
   taskColors: [
     { status: 'completed', color: '#4caf50' },
     { status: 'in-progress', color: '#2196f3' },

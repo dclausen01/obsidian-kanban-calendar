@@ -162,6 +162,11 @@ export class KanbanCalendarView extends ItemView {
         taskColors: settings.taskColors,
         initialView: settings.calendarView,
         lanes: this.lanes,
+        backlogOpen: settings.showBacklog,
+        onBacklogToggle: (open: boolean) => {
+          this.plugin.settings.showBacklog = open;
+          void this.plugin.saveSettings();
+        },
         onOpenFile: (task: KanbanTask) => {
           void this.openTaskSource(task);
         },

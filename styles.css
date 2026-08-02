@@ -29,8 +29,93 @@
   flex: 1;
   min-height: 0;
   display: flex;
+  overflow: hidden;
+}
+
+.kanban-calendar-main {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
   flex-direction: column;
   overflow: hidden;
+}
+
+/* --------------------------------------------------------------- backlog - */
+
+.kanban-calendar-backlog {
+  display: flex;
+  flex-direction: column;
+  gap: var(--size-2-2);
+  width: 220px;
+  flex-shrink: 0;
+  padding: var(--size-2-2);
+  border-right: 1px solid var(--background-modifier-border);
+  background-color: var(--background-secondary);
+  overflow: hidden;
+}
+
+.kanban-calendar-backlog.is-drop-target {
+  background-color: var(--background-modifier-hover);
+  outline: 2px dashed var(--interactive-accent);
+  outline-offset: -2px;
+}
+
+.kanban-calendar-backlog-head {
+  display: flex;
+  align-items: center;
+  gap: var(--size-2-2);
+}
+
+.kanban-calendar-backlog-count {
+  flex: 1;
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+}
+
+.kanban-calendar-backlog-filters {
+  display: flex;
+  flex-direction: column;
+  gap: var(--size-2-1);
+}
+
+.kanban-calendar-backlog-filters input,
+.kanban-calendar-backlog-filters select {
+  width: 100%;
+  font-size: var(--font-ui-smaller);
+}
+
+.kanban-calendar-backlog-list {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: var(--size-2-1);
+}
+
+.kanban-calendar-backlog-hint {
+  margin: 0;
+  color: var(--text-faint);
+  font-size: var(--font-ui-smaller);
+  line-height: 1.3;
+}
+
+/*
+ * In a narrow sidebar the backlog would leave nothing for the calendar, so it
+ * takes the full width instead and the calendar sits below it.
+ */
+@container (max-width: 520px) {
+  .kanban-calendar-body.has-backlog {
+    flex-direction: column;
+  }
+
+  .kanban-calendar-backlog {
+    width: auto;
+    max-height: 45%;
+    border-right: none;
+    border-bottom: 1px solid var(--background-modifier-border);
+  }
 }
 
 /* ---------------------------------------------------------------- header - */
