@@ -1,5 +1,10 @@
 # Umsetzungsplan
 
+**Status: abgeschlossen.** Alle zwölf Stufen sind umgesetzt; 305 Tests laufen in
+drei Zeitzonen grün, `npm run build` und `npm run lint` sind sauber. Die
+Historie liegt in sieben Commits auf `claude/plugin-project-review-6framw`,
+die Zusammenfassung der Änderungen in `CHANGELOG.md`.
+
 Arbeitsgrundlage: `REVIEW.md`. Jede Stufe ist ein eigener Commit, der für sich
 lauffähig ist (`npm run build` und `npm test` grün). Bug-Nummern (B*) und
 Feature-Nummern (V*) verweisen auf das Review.
