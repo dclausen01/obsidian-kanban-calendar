@@ -1,5 +1,5 @@
 import { TFile, Vault } from 'obsidian';
-import { KanbanTask } from './types';
+import { KanbanTask } from '../types';
 
 export class KanbanParser {
   private vault: Vault;

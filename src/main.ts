@@ -1,5 +1,5 @@
 import { Plugin, PluginSettingTab, Setting } from 'obsidian';
-import { KanbanCalendarView, VIEW_TYPE_KANBAN_CALENDAR } from './calendar-view';
+import { KanbanCalendarView, VIEW_TYPE_KANBAN_CALENDAR } from './ui/calendar-view';
 import { KanbanCalendarSettings, DEFAULT_SETTINGS, TaskColorConfig } from './types';
 
 export default class KanbanCalendarPlugin extends Plugin {
@@ -191,7 +191,7 @@ class KanbanCalendarSettingTab extends PluginSettingTab {
   private async loadAndDisplayAvailableLists(containerEl: HTMLElement): Promise<void> {
     try {
       // Import KanbanParser
-      const { KanbanParser } = await import('./kanban-parser');
+      const { KanbanParser } = await import('./parser/kanban-parser');
       const parser = new KanbanParser(this.app.vault);
       
       const availableLists = await parser.getAllAvailableLists(

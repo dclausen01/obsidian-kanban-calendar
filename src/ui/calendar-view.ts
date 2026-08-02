@@ -2,9 +2,9 @@ import { ItemView, WorkspaceLeaf, TFile } from 'obsidian';
 import React from 'react';
 import { Root, createRoot } from 'react-dom/client';
 import { CalendarComponent } from './calendar-component';
-import { KanbanParser } from './kanban-parser';
-import { KanbanTask, KanbanCalendarSettings } from './types';
-import KanbanCalendarPlugin from './main';
+import { KanbanParser } from '../parser/kanban-parser';
+import { KanbanTask, KanbanCalendarSettings } from '../types';
+import KanbanCalendarPlugin from '../main';
 
 export const VIEW_TYPE_KANBAN_CALENDAR = 'kanban-calendar-view';
 

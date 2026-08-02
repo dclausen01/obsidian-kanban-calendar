@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { KanbanTask, TaskColorConfig } from './types';
+import { KanbanTask, TaskColorConfig } from '../types';
 
 interface CalendarComponentProps {
   tasks: KanbanTask[];
