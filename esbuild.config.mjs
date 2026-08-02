@@ -15,7 +15,7 @@ const context = await esbuild.context({
 	banner: {
 		js: banner,
 	},
-	entryPoints: ['main.ts'],
+	entryPoints: ['src/main.ts'],
 	bundle: true,
 	external: [
 		'obsidian',
@@ -33,10 +33,17 @@ const context = await esbuild.context({
 		'@lezer/lr',
 		...builtins],
 	format: 'cjs',
-	target: 'es2018',
+	target: 'es2020',
 	logLevel: "info",
 	sourcemap: prod ? false : 'inline',
 	treeShaking: true,
+	// Without this React ships its development build: warnings, prop checks and
+	// the full component stack machinery, which is roughly seven times the size
+	// and measurably slower to render.
+	define: {
+		'process.env.NODE_ENV': prod ? '"production"' : '"development"',
+	},
+	minify: prod,
 	outfile: 'main.js',
 	jsx: 'automatic',
 	jsxImportSource: 'react',

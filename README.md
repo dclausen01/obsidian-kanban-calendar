@@ -1,151 +1,146 @@
-# Obsidian Kanban Calendar Plugin
+# Obsidian Kanban Calendar
 
-A calendar view plugin for Obsidian that displays tasks from Kanban boards with dates and times in a beautiful calendar interface.
+A calendar for the tasks on your Kanban boards — not a second view of the same
+columns, but the dimension a board cannot show: **when**, and **whether it
+fits**.
 
-## Features
+The board stays the source of truth. This plugin reads it, draws it on a
+calendar, and writes date and time changes back into the markdown.
 
-- **Multiple Calendar Views**: Week, Month, and Year views
-- **Kanban Integration**: Automatically parses tasks from Kanban board markdown files
-- **Date & Time Support**: Displays tasks with dates (`@{YYYY-MM-DD}`) and optional times (`@@{HH:MM}`)
-- **Tag Support**: Shows task tags with color-coded labels
-- **Task Details**: Click on tasks to view detailed information in a modal
-- **File Navigation**: Click on tasks to open the source Kanban board file
-- **Theme Integration**: Seamlessly integrates with Obsidian's light and dark themes
-- **Responsive Design**: Works on desktop and mobile devices
+## What it does
 
-## Installation
+- **Week view with a real hour grid.** `@@{09:00-11:30}` becomes a block that
+  occupies two and a half hours. Overlapping blocks sit side by side, so a
+  collision at 14:00 is visible instead of hidden.
+- **Backlog with drag-to-schedule.** Cards without a date are listed beside the
+  calendar. Drag one onto a day — or onto an hour — and the date is written into
+  the card. Drag it back to unschedule it.
+- **Subscribed calendars as a read-only backdrop.** Point the plugin at an ICS
+  URL (school timetable, Nextcloud, a shared family calendar) and its
+  appointments appear behind the tasks, so you plan into the gaps that are
+  actually free.
+- **Month, agenda and year views.** The agenda is a chronological list of the
+  days that have something on them — the only readable layout in a narrow
+  sidebar or on a phone.
+- **Public holidays**, computed offline for every German federal state.
+- **Workload bar.** Set a daily budget and see which days are already over it.
+- **Deadlines separate from scheduling.** `@{...}` is the day you work on it,
+  `@faellig{...}` is the day it is due.
+- **Multi-day spans** for correction phases and project weeks.
+- **Repeating cards**, expanded for display only — nothing is written back.
+- **Reads the Tasks plugin and Dataview syntax** as well as its own.
+- **ICS export** so a phone calendar can subscribe to the board.
 
-### Manual Installation
+## Card syntax
 
-1. Download the latest release from the GitHub releases page
-2. Extract the files to your Obsidian vault's plugins folder: `VaultFolder/.obsidian/plugins/kanban-calendar/`
-3. Reload Obsidian
-4. Enable the plugin in Settings → Community Plugins
-
-### Development Installation
-
-1. Clone this repository into your vault's plugins folder:
-   ```bash
-   cd VaultFolder/.obsidian/plugins/
-   git clone https://github.com/yourusername/obsidian-kanban-calendar.git
-   cd obsidian-kanban-calendar
-   ```
-
-2. Install dependencies and build:
-   ```bash
-   npm install
-   npm run build
-   ```
-
-3. Reload Obsidian and enable the plugin
-
-## Usage
-
-### Kanban Board Format
-
-The plugin reads tasks from markdown files that follow this format:
+The plugin reads ordinary markdown checkboxes. Metadata may sit on the card line
+or on an indented line below it — anywhere inside the card's block.
 
 ```markdown
 ## Doing
 
-- [ ] **Task with date**
-  #tag1 #tag2 @{2025-06-15}
-- [ ] **Task with date and time**
-  #urgent @{2025-06-16} @@{14:30}
-- [x] **Completed task**
-  @{2025-06-14}
+- [ ] **Finalise exam papers**
+	#teaching @{2025-06-20}
 
-## To Do
+- [ ] **Conference**
+	#school @{2025-06-18} @@{14:00-16:00}
 
-- [ ] **Another task**
-  @{2025-06-20}
+- [ ] **Correction phase**
+	@{2025-06-20} @bis{2025-06-27} @faellig{2025-06-30}
+
+- [ ] **Class council**
+	@{2025-06-02} @@{08:00} @wdh{woche}
+
+- [ ] **Meeting with [[Head of school]]**
+	#meeting @{2025-06-19} @@{09:00}
 ```
 
-### Date and Time Format
+| Marker | Meaning |
+|---|---|
+| `@{2025-06-20}` | the day the card is scheduled on |
+| `@bis{2025-06-27}` | last day of a multi-day span (`@until{…}`) |
+| `@faellig{2025-06-30}` | deadline, independent of the scheduled day (`@due{…}`) |
+| `@wdh{woche}` | repeat rule (`@repeat{…}`) |
+| `@@{14:30}` | a point in time |
+| `@@{09:00-11:30}` | a time range |
+| `#tag` | tags, including umlauts and nested tags like `#school/year12` |
+| `[[Note]]` | linked note, reachable from the task dialog |
 
-- **Dates**: Use `@{YYYY-MM-DD}` format
-- **Times**: Use `@@{HH:MM}` format (24-hour)
-- **Tags**: Use standard hashtag format `#tagname`
+Repeat rules accept what a person would write, in German or English: `woche`,
+`alle 2 wochen`, `every 3 days`, `täglich`, `monatlich`, `werktags`, `mo,mi,fr`.
 
-### Opening the Calendar
+Cards written for the **Tasks plugin** (`⏳ 2025-06-20`, `📅 2025-06-30`,
+`🔁 every week`) and **Dataview** (`[scheduled:: 2025-06-20]`, `[due:: …]`) are
+read as well. Where both syntaxes appear on one card, the `@{…}` form wins.
 
-- Click the calendar icon in the ribbon
-- Use the command palette: "Open Kanban Calendar"
-- Use the hotkey (if configured)
+Boards written with the older brace-less time marker (`@@14:30`) keep working;
+anything the plugin writes uses the canonical form above.
 
-### Settings
+## Installation
 
-Access plugin settings through Settings → Plugin Options → Kanban Calendar:
+Requires Obsidian 1.4.0 or newer.
 
-- **Default Kanban Board**: Specify a default file to read tasks from (leave empty to scan all files)
-- **Default Calendar View**: Choose between Week, Month, or Year view
-- **Show Completed Tasks**: Toggle visibility of completed tasks
-- **Date Format**: Configure the date format used in your Kanban boards
+### From a release
 
-## Development
+1. Download `main.js`, `manifest.json` and `styles.css` from the releases page.
+2. Put them in `YourVault/.obsidian/plugins/kanban-calendar/`.
+3. Enable the plugin under Settings → Community plugins.
 
-### Project Structure
-
-```
-├── main.ts                 # Main plugin class
-├── calendar-view.ts        # Obsidian view integration
-├── calendar-component.tsx  # React calendar component
-├── kanban-parser.ts        # Kanban board parser
-├── types.ts               # TypeScript type definitions
-├── styles.css             # Plugin styles
-├── manifest.json          # Plugin manifest
-├── package.json           # Dependencies
-├── tsconfig.json          # TypeScript configuration
-└── esbuild.config.mjs     # Build configuration
-```
-
-### Building
+### From source
 
 ```bash
-# Development build with watch mode
-npm run dev
-
-# Production build
+cd YourVault/.obsidian/plugins/
+git clone https://github.com/dclausen01/obsidian-kanban-calendar.git
+cd obsidian-kanban-calendar
+npm install
 npm run build
 ```
 
-### Contributing
+## Settings
 
-1. Fork the repository
-2. Create a feature branch
-3. Make your changes
-4. Add tests if applicable
-5. Submit a pull request
+| Setting | Effect |
+|---|---|
+| Default Kanban board | Path to the board. Leaving it empty scans every note, which is slower; a path is **required** for creating tasks from the calendar. |
+| Default view | Agenda, week, month or year. |
+| Open in | Right sidebar or a new tab. |
+| Show completed tasks | Initial state of the filter bar's toggle. |
+| Subtasks as separate entries | Off, subtasks count towards the card's progress; on, each appears on its own. |
+| Federal state for public holidays | Which regional holidays to shade. |
+| Daily budget | Hours a day should hold before the workload bar marks it overloaded. 0 hides the bar. |
+| Duration without a time | What an untimed task contributes to the workload. |
+| Export file | Where "Export tasks as ICS" writes. |
+| List filter | Which Kanban columns feed the calendar. |
+| Task colours | Colour rules by tag and status; tag rules win over status-only rules. |
+| Subscribed calendars | Read-only ICS URLs, with a colour and a refresh interval each. |
 
-## Compatibility
+School holidays are not computed — they are set per state, per year. Subscribe
+to them as an ICS calendar; [openholidaysapi.org](https://openholidaysapi.org)
+publishes them for every German state.
 
-- **Obsidian**: Requires Obsidian v0.15.0 or higher
-- **Platforms**: Desktop and mobile
-- **Themes**: Compatible with all Obsidian themes
+## Commands
+
+- **Open Kanban calendar**
+- **Reload subscribed calendars**
+- **Export tasks as ICS**
+
+## Development
+
+```bash
+npm install
+npm run dev        # watch build
+npm run build      # type check + production bundle
+npm test           # 305 tests, no test framework required
+npm run typecheck
+npm run lint
+```
+
+The parser, the writer and all calendar arithmetic are pure functions with no
+Obsidian import, which is what makes them testable without a vault. See
+[ARCHITECTURE.md](ARCHITECTURE.md) for how the pieces fit together and why.
+
+Tests run under several time zones in CI, because date bugs that only appear
+west of Greenwich are the easiest kind to ship by accident.
 
 ## License
 
-MIT License - see LICENSE file for details
-
-## Support
-
-If you encounter any issues or have feature requests, please:
-
-1. Check the existing issues on GitHub
-2. Create a new issue with detailed information
-3. Include your Obsidian version and plugin version
-
-## Roadmap
-
-- [ ] Drag & drop to reschedule tasks
-- [ ] Recurring task support
-- [ ] Calendar export functionality
-- [ ] Integration with other task management plugins
-- [ ] Custom date formats
-- [ ] Task filtering and search
-
-## Acknowledgments
-
-- Built with React and TypeScript
-- Uses Obsidian's plugin API
-- Inspired by the Kanban plugin by mgmeyers
+MIT — see [LICENSE](LICENSE).

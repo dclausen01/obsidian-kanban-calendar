@@ -4,19 +4,18 @@
     "inlineSourceMap": true,
     "inlineSources": true,
     "module": "ESNext",
-    "target": "ES6",
+    "target": "ES2020",
     "allowJs": true,
     "noImplicitAny": true,
     "moduleResolution": "node",
     "importHelpers": true,
-    "declaration": true,
-    "outDir": "./dist",
     "typeRoots": [
       "node_modules/@types"
     ],
     "lib": [
       "DOM",
-      "ES6"
+      "DOM.Iterable",
+      "ES2021"
     ],
     "jsx": "react-jsx",
     "allowSyntheticDefaultImports": true,
@@ -27,11 +26,12 @@
     "resolveJsonModule": true
   },
   "include": [
-    "**/*.ts",
-    "**/*.tsx"
+    "src/**/*.ts",
+    "src/**/*.tsx",
+    "tests/**/*.ts"
   ],
   "exclude": [
     "node_modules",
-    "dist"
+    ".test-build"
   ]
 }

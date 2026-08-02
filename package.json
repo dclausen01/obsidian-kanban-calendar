@@ -1,12 +1,15 @@
 {
   "name": "obsidian-kanban-calendar",
-  "version": "1.0.0",
-  "description": "A calendar view for Obsidian that displays Kanban board tasks with dates",
+  "version": "2.0.0",
+  "description": "A calendar for Obsidian Kanban board tasks with an hour grid, drag-to-schedule and calendar subscriptions",
   "main": "main.js",
   "scripts": {
     "dev": "node esbuild.config.mjs",
     "build": "tsc -noEmit -skipLibCheck && node esbuild.config.mjs production",
-    "version": "node version-bump.mjs && git add manifest.json versions.json"
+    "test": "node scripts/build-tests.mjs && node --test \".test-build/**/*.test.mjs\"",
+    "typecheck": "tsc -noEmit -skipLibCheck",
+    "version": "node version-bump.mjs && git add manifest.json versions.json",
+    "lint": "eslint src tests --ext .ts,.tsx"
   },
   "keywords": [
     "obsidian",
@@ -16,7 +19,7 @@
     "tasks",
     "productivity"
   ],
-  "author": "Your Name",
+  "author": "Dennis Clausen",
   "license": "MIT",
   "devDependencies": {
     "@types/node": "^16.11.6",
@@ -33,5 +36,9 @@
   "dependencies": {
     "react": "^18.2.0",
     "react-dom": "^18.2.0"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/dclausen01/obsidian-kanban-calendar.git"
   }
 }

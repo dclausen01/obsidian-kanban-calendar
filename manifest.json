@@ -1,11 +1,10 @@
 {
 	"id": "kanban-calendar",
 	"name": "Kanban Calendar",
-	"version": "1.0.0",
-	"minAppVersion": "0.15.0",
-	"description": "A calendar view that displays tasks from Kanban boards with dates and times",
-	"author": "Your Name",
-	"authorUrl": "https://github.com/yourusername/obsidian-kanban-calendar",
-	"fundingUrl": "https://buymeacoffee.com/yourusername",
+	"version": "2.0.0",
+	"minAppVersion": "1.4.0",
+	"description": "A calendar for Kanban board tasks: hour grid, drag-to-schedule from a backlog, and read-only overlays from subscribed calendars.",
+	"author": "Dennis Clausen",
+	"authorUrl": "https://github.com/dclausen01/obsidian-kanban-calendar",
 	"isDesktopOnly": false
 }
