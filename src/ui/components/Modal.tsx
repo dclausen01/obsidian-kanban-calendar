@@ -1,5 +1,7 @@
 import React, { useEffect, useRef } from 'react';
 
+import { t } from '../../i18n';
+
 export interface ModalProps {
   title: string;
   onClose(): void;
@@ -48,7 +50,7 @@ export function Modal({ title, onClose, children, footer }: ModalProps): React.R
             type="button"
             className="kanban-calendar-modal-close"
             onClick={onClose}
-            aria-label="Schließen"
+            aria-label={t('form.close')}
           >
             ×
           </button>

@@ -1,6 +1,7 @@
 import { App, Notice, Plugin, PluginSettingTab, Setting } from 'obsidian';
 
 import { GERMAN_STATES, type GermanState } from './calendar/holidays';
+import { initLocale, t } from './i18n';
 import { reportError } from './log';
 import { TaskRepository } from './parser/task-repository';
 import {
@@ -16,17 +17,18 @@ export default class KanbanCalendarPlugin extends Plugin {
   settings: KanbanCalendarSettings = { ...DEFAULT_SETTINGS };
 
   async onload(): Promise<void> {
+    initLocale();
     await this.loadSettings();
 
     this.registerView(VIEW_TYPE_KANBAN_CALENDAR, (leaf) => new KanbanCalendarView(leaf, this));
 
-    this.addRibbonIcon('calendar-days', 'Kanban-Kalender öffnen', () => {
+    this.addRibbonIcon('calendar-days', t('ribbon.open'), () => {
       void this.activateView();
     });
 
     this.addCommand({
       id: 'open-kanban-calendar',
-      name: 'Kanban-Kalender öffnen',
+      name: t('command.open'),
       callback: () => {
         void this.activateView();
       },
@@ -34,7 +36,7 @@ export default class KanbanCalendarPlugin extends Plugin {
 
     this.addCommand({
       id: 'refresh-kanban-calendar',
-      name: 'Abonnierte Kalender neu laden',
+      name: t('command.refresh'),
       callback: () => {
         void this.refreshOverlays();
       },
@@ -42,7 +44,7 @@ export default class KanbanCalendarPlugin extends Plugin {
 
     this.addCommand({
       id: 'export-kanban-calendar-ics',
-      name: 'Aufgaben als ICS exportieren',
+      name: t('command.export'),
       callback: () => {
         void this.exportIcs();
       },
@@ -83,16 +85,16 @@ export default class KanbanCalendarPlugin extends Plugin {
     const [leaf] = this.app.workspace.getLeavesOfType(VIEW_TYPE_KANBAN_CALENDAR);
     const view = leaf?.view;
     if (!(view instanceof KanbanCalendarView)) {
-      new Notice('Bitte zuerst den Kanban-Kalender öffnen.');
+      new Notice(t('notice.openCalendarFirst'));
       return;
     }
 
     try {
       const path = await view.exportIcs(this.settings.icsExportPath);
-      new Notice(`Kalender exportiert nach ${path}`);
+      new Notice(t('notice.exported', { path }));
     } catch (error) {
       reportError('Could not export the calendar', error);
-      new Notice('Export fehlgeschlagen. Siehe Konsole für Details.');
+      new Notice(t('notice.exportFailed'));
     }
   }
 
@@ -117,7 +119,7 @@ export default class KanbanCalendarPlugin extends Plugin {
       this.settings.openLocation === 'tab' ? workspace.getLeaf('tab') : workspace.getRightLeaf(false);
 
     if (!leaf) {
-      new Notice('Kanban-Kalender: Kein Platz zum Öffnen gefunden.');
+      new Notice(t('notice.noSpace'));
       return;
     }
 
@@ -146,11 +148,8 @@ class KanbanCalendarSettingTab extends PluginSettingTab {
     containerEl.empty();
 
     new Setting(containerEl)
-      .setName('Standard Kanban-Board')
-      .setDesc(
-        'Pfad zur Kanban-Datei. Leer lassen, um alle Notizen zu durchsuchen — ' +
-          'ein gesetzter Pfad ist deutlich schneller und wird zum Anlegen neuer Aufgaben benötigt.'
-      )
+      .setName(t('settings.board'))
+      .setDesc(t('settings.boardDesc'))
       .addText((text) =>
         text
           .setPlaceholder('Boards/Schule.md')
@@ -163,14 +162,14 @@ class KanbanCalendarSettingTab extends PluginSettingTab {
       );
 
     new Setting(containerEl)
-      .setName('Standard-Ansicht')
-      .setDesc('Ansicht beim Öffnen des Kalenders')
+      .setName(t('settings.defaultView'))
+      .setDesc(t('settings.defaultViewDesc'))
       .addDropdown((dropdown) =>
         dropdown
-          .addOption('agenda', 'Agenda (gut für schmale Seitenleiste)')
-          .addOption('week', 'Woche')
-          .addOption('month', 'Monat')
-          .addOption('year', 'Jahr')
+          .addOption('agenda', t('settings.agendaHint'))
+          .addOption('week', t('view.week'))
+          .addOption('month', t('view.month'))
+          .addOption('year', t('view.year'))
           .setValue(this.plugin.settings.calendarView)
           .onChange(async (value) => {
             this.plugin.settings.calendarView = value as CalendarViewMode;
@@ -179,12 +178,12 @@ class KanbanCalendarSettingTab extends PluginSettingTab {
       );
 
     new Setting(containerEl)
-      .setName('Öffnungsort')
-      .setDesc('Wo der Kalender geöffnet wird')
+      .setName(t('settings.openLocation'))
+      .setDesc(t('settings.openLocationDesc'))
       .addDropdown((dropdown) =>
         dropdown
-          .addOption('sidebar', 'Seitenleiste (rechts)')
-          .addOption('tab', 'Neuer Tab')
+          .addOption('sidebar', t('settings.sidebar'))
+          .addOption('tab', t('settings.tab'))
           .setValue(this.plugin.settings.openLocation)
           .onChange(async (value) => {
             this.plugin.settings.openLocation = value as 'sidebar' | 'tab';
@@ -193,7 +192,7 @@ class KanbanCalendarSettingTab extends PluginSettingTab {
       );
 
     new Setting(containerEl)
-      .setName('Erledigte Aufgaben anzeigen')
+      .setName(t('settings.showCompleted'))
       .addToggle((toggle) =>
         toggle.setValue(this.plugin.settings.showCompletedTasks).onChange(async (value) => {
           this.plugin.settings.showCompletedTasks = value;
@@ -202,11 +201,8 @@ class KanbanCalendarSettingTab extends PluginSettingTab {
       );
 
     new Setting(containerEl)
-      .setName('Unteraufgaben als eigene Einträge')
-      .setDesc(
-        'Aus: Unteraufgaben zählen nur als Fortschritt auf der Karte (empfohlen). ' +
-          'An: jede Unteraufgabe erscheint einzeln im Kalender.'
-      )
+      .setName(t('settings.showSubtasks'))
+      .setDesc(t('settings.showSubtasksDesc'))
       .addToggle((toggle) =>
         toggle.setValue(this.plugin.settings.showSubtasks).onChange(async (value) => {
           this.plugin.settings.showSubtasks = value;
@@ -215,13 +211,10 @@ class KanbanCalendarSettingTab extends PluginSettingTab {
       );
 
     new Setting(containerEl)
-      .setName('Bundesland für Feiertage')
-      .setDesc(
-        'Gesetzliche Feiertage werden offline berechnet und im Kalender hinterlegt. ' +
-          'Schulferien lassen sich als Kalender-Abo ergänzen (siehe unten).'
-      )
+      .setName(t('settings.holidayRegion'))
+      .setDesc(t('settings.holidayRegionDesc'))
       .addDropdown((dropdown) => {
-        dropdown.addOption('', 'Nur bundesweite Feiertage');
+        dropdown.addOption('', t('settings.holidayNationwide'));
         for (const [code, name] of GERMAN_STATES) dropdown.addOption(code, name);
         dropdown.setValue(this.plugin.settings.holidayRegion).onChange(async (value) => {
           this.plugin.settings.holidayRegion = value as GermanState | '';
@@ -230,11 +223,8 @@ class KanbanCalendarSettingTab extends PluginSettingTab {
       });
 
     new Setting(containerEl)
-      .setName('Tages-Budget')
-      .setDesc(
-        'Stunden Aufgabenzeit, die ein Tag fassen soll. Darüber wird der Tag als überplant ' +
-          'markiert. 0 blendet die Auslastungsanzeige aus.'
-      )
+      .setName(t('settings.workloadBudget'))
+      .setDesc(t('settings.workloadBudgetDesc'))
       .addText((text) =>
         text
           .setPlaceholder('0')
@@ -248,8 +238,8 @@ class KanbanCalendarSettingTab extends PluginSettingTab {
       );
 
     new Setting(containerEl)
-      .setName('Dauer ohne Zeitangabe')
-      .setDesc('Minuten, mit denen eine Aufgabe ohne Zeitblock in die Auslastung eingeht.')
+      .setName(t('settings.defaultDuration'))
+      .setDesc(t('settings.defaultDurationDesc'))
       .addText((text) =>
         text
           .setPlaceholder('30')
@@ -263,8 +253,8 @@ class KanbanCalendarSettingTab extends PluginSettingTab {
       );
 
     new Setting(containerEl)
-      .setName('Export-Datei')
-      .setDesc('Pfad, in den der Befehl "Aufgaben als ICS exportieren" schreibt.')
+      .setName(t('settings.exportPath'))
+      .setDesc(t('settings.exportPathDesc'))
       .addText((text) =>
         text
           .setPlaceholder('Kalender/kanban.ics')
@@ -281,21 +271,18 @@ class KanbanCalendarSettingTab extends PluginSettingTab {
   }
 
   private displayIcsSources(containerEl: HTMLElement): void {
-    new Setting(containerEl).setName('Abonnierte Kalender').setHeading();
+    new Setting(containerEl).setName(t('settings.calendars')).setHeading();
     containerEl.createEl('p', {
-      text:
-        'Nur lesend: Termine aus diesen Kalendern erscheinen als Hintergrund im Wochen- und ' +
-        'Monatsraster, damit man Aufgaben in die freien Lücken plant. Es wird nichts zurückgeschrieben. ' +
-        'Schulferien gibt es als ICS unter openholidaysapi.org.',
+      text: t('settings.calendarsDesc'),
       cls: 'setting-item-description',
     });
 
     this.plugin.settings.icsSources.forEach((source, index) => {
       new Setting(containerEl)
-        .setName(`Kalender ${index + 1}`)
+        .setName(t('settings.calendarName', { index: index + 1 }))
         .addText((text) =>
           text
-            .setPlaceholder('Name')
+            .setPlaceholder(t('settings.calendarNamePlaceholder'))
             .setValue(source.name)
             .onChange(async (value) => {
               this.plugin.settings.icsSources[index].name = value;
@@ -304,7 +291,7 @@ class KanbanCalendarSettingTab extends PluginSettingTab {
         )
         .addText((text) =>
           text
-            .setPlaceholder('https://… oder webcal://…')
+            .setPlaceholder(t('settings.calendarUrlPlaceholder'))
             .setValue(source.url)
             .onChange(async (value) => {
               this.plugin.settings.icsSources[index].url = value.trim();
@@ -319,7 +306,7 @@ class KanbanCalendarSettingTab extends PluginSettingTab {
         )
         .addToggle((toggle) =>
           toggle
-            .setTooltip('Aktiv')
+            .setTooltip(t('settings.calendarEnabled'))
             .setValue(source.enabled)
             .onChange(async (value) => {
               this.plugin.settings.icsSources[index].enabled = value;
@@ -329,7 +316,7 @@ class KanbanCalendarSettingTab extends PluginSettingTab {
         .addExtraButton((button) =>
           button
             .setIcon('trash-2')
-            .setTooltip('Kalender entfernen')
+            .setTooltip(t('settings.removeCalendar'))
             .onClick(async () => {
               this.plugin.settings.icsSources.splice(index, 1);
               await this.commit();
@@ -341,7 +328,7 @@ class KanbanCalendarSettingTab extends PluginSettingTab {
     new Setting(containerEl)
       .addButton((button) =>
         button
-          .setButtonText('Kalender hinzufügen')
+          .setButtonText(t('settings.addCalendar'))
           .setCta()
           .onClick(async () => {
             this.plugin.settings.icsSources.push({
@@ -355,15 +342,15 @@ class KanbanCalendarSettingTab extends PluginSettingTab {
           })
       )
       .addButton((button) =>
-        button.setButtonText('Jetzt neu laden').onClick(async () => {
+        button.setButtonText(t('settings.reloadNow')).onClick(async () => {
           await this.plugin.refreshOverlays();
-          new Notice('Kalender werden neu geladen.');
+          new Notice(t('notice.calendarsReloading'));
         })
       );
 
     new Setting(containerEl)
-      .setName('Aktualisierungsintervall')
-      .setDesc('Wie lange ein abgerufener Kalender als aktuell gilt (Minuten).')
+      .setName(t('settings.refreshInterval'))
+      .setDesc(t('settings.refreshIntervalDesc'))
       .addText((text) =>
         text
           .setPlaceholder('60')
@@ -379,27 +366,30 @@ class KanbanCalendarSettingTab extends PluginSettingTab {
   }
 
   private displayLaneFilter(containerEl: HTMLElement): void {
-    new Setting(containerEl).setName('Listen-Filter').setHeading();
+    new Setting(containerEl).setName(t('settings.laneFilter')).setHeading();
 
     const { includedLists, excludedLists } = this.plugin.settings;
     const active = includedLists.length > 0 || excludedLists.length > 0;
 
     new Setting(containerEl)
-      .setName('Verfügbare Listen')
+      .setName(t('settings.availableLanes'))
       .setDesc(
         active
-          ? `Aktiv: ${includedLists.length} eingeschlossen, ${excludedLists.length} ausgeschlossen.`
-          : 'Ohne Auswahl werden alle Listen angezeigt.'
+          ? t('settings.lanesActive', {
+              included: includedLists.length,
+              excluded: excludedLists.length,
+            })
+          : t('settings.lanesInactive')
       )
       .addButton((button) =>
-        button.setButtonText('Listen laden').onClick(async () => {
+        button.setButtonText(t('settings.loadLanes')).onClick(async () => {
           await this.loadLanes();
           this.display();
         })
       )
       .addButton((button) =>
         button
-          .setButtonText('Filter zurücksetzen')
+          .setButtonText(t('settings.resetFilter'))
           .setDisabled(!active)
           .onClick(async () => {
             this.plugin.settings.includedLists = [];
@@ -413,7 +403,7 @@ class KanbanCalendarSettingTab extends PluginSettingTab {
 
     if (this.availableLanes.length === 0) {
       containerEl.createEl('p', {
-        text: 'Keine Listen gefunden. Kanban-Listen sind Überschriften der Form "## Name".',
+        text: t('settings.noLanes'),
         cls: 'setting-item-description',
       });
       return;
@@ -445,15 +435,15 @@ class KanbanCalendarSettingTab extends PluginSettingTab {
       );
     } catch (error) {
       reportError('Could not read lane names', error);
-      new Notice('Listen konnten nicht gelesen werden.');
+      new Notice(t('notice.lanesFailed'));
       this.availableLanes = [];
     }
   }
 
   private displayTaskColors(containerEl: HTMLElement): void {
-    new Setting(containerEl).setName('Aufgaben-Farben').setHeading();
+    new Setting(containerEl).setName(t('settings.colors')).setHeading();
     containerEl.createEl('p', {
-      text: 'Die erste passende Regel gewinnt. Regeln mit Tag werden vor Regeln ohne Tag geprüft.',
+      text: t('settings.colorsDesc'),
       cls: 'setting-item-description',
     });
 
@@ -463,7 +453,7 @@ class KanbanCalendarSettingTab extends PluginSettingTab {
 
     new Setting(containerEl).addButton((button) =>
       button
-        .setButtonText('Farbregel hinzufügen')
+        .setButtonText(t('settings.addColorRule'))
         .setCta()
         .onClick(async () => {
           this.plugin.settings.taskColors.push({ status: 'in-progress', color: '#2196f3' });
@@ -479,10 +469,10 @@ class KanbanCalendarSettingTab extends PluginSettingTab {
     index: number
   ): void {
     new Setting(containerEl)
-      .setName(`Regel ${index + 1}`)
+      .setName(t('settings.colorRule', { index: index + 1 }))
       .addText((text) =>
         text
-          .setPlaceholder('#Tag (optional)')
+          .setPlaceholder(t('settings.colorTagPlaceholder'))
           .setValue(colorConfig.tag ?? '')
           .onChange(async (value) => {
             const trimmed = value.trim();
@@ -496,8 +486,8 @@ class KanbanCalendarSettingTab extends PluginSettingTab {
       )
       .addDropdown((dropdown) =>
         dropdown
-          .addOption('in-progress', 'Offen')
-          .addOption('completed', 'Erledigt')
+          .addOption('in-progress', t('settings.statusOpen'))
+          .addOption('completed', t('settings.statusDone'))
           .setValue(colorConfig.status)
           .onChange(async (value) => {
             this.plugin.settings.taskColors[index].status = value as TaskColorConfig['status'];
@@ -513,7 +503,7 @@ class KanbanCalendarSettingTab extends PluginSettingTab {
       .addExtraButton((button) =>
         button
           .setIcon('trash-2')
-          .setTooltip('Regel löschen')
+          .setTooltip(t('settings.deleteRule'))
           .onClick(async () => {
             this.plugin.settings.taskColors.splice(index, 1);
             await this.commit(false);

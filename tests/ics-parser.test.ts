@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
 import { parseDuration, parseIcs, parseIcsDate, parseRrule } from '../src/ics/ics-parser';
+import { formatIsoDate } from '../src/syntax';
 
 function calendar(...events: string[]): string {
   return ['BEGIN:VCALENDAR', 'VERSION:2.0', ...events, 'END:VCALENDAR'].join('\r\n');
@@ -77,7 +78,10 @@ describe('parseRrule', () => {
   it('reads COUNT, UNTIL and BYDAY', () => {
     const rule = parseRrule('FREQ=WEEKLY;BYDAY=MO,WE;COUNT=5;UNTIL=20250701T000000Z');
     assert.equal(rule?.count, 5);
-    assert.equal(rule?.until, '2025-07-01');
+    // UNTIL is an instant in UTC, so the local day it falls on depends on the
+    // reader's zone: midnight UTC is still 30 June in the Americas. Comparing
+    // against the same instant keeps this test honest everywhere.
+    assert.equal(rule?.until, formatIsoDate(new Date(Date.UTC(2025, 6, 1, 0, 0))));
     assert.deepEqual(rule?.byDay, ['MO', 'WE']);
   });
 

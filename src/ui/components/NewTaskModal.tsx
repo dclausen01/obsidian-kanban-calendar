@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 
 import type { NewTaskOptions } from '../../parser/task-writer';
+import { t } from '../../i18n';
 import { parseTimeSpan } from '../../syntax';
 import { Modal } from './Modal';
 
@@ -38,12 +39,12 @@ export function NewTaskModal({
     event.preventDefault();
 
     if (!title.trim()) {
-      setError('Bitte einen Titel angeben.');
+      setError(t('form.errorTitle'));
       return;
     }
     const parsedTime = parseTimeSpan(time);
     if (parsedTime === 'invalid') {
-      setError('Zeit bitte als 09:30 oder 09:00-11:30 angeben.');
+      setError(t('form.errorTime'));
       return;
     }
 
@@ -62,61 +63,61 @@ export function NewTaskModal({
 
   return (
     <Modal
-      title="Neue Aufgabe"
+      title={t('form.newTask')}
       onClose={onClose}
       footer={
         <>
           <button type="button" onClick={onClose}>
-            Abbrechen
+            {t('form.cancel')}
           </button>
           <button type="submit" form="kanban-calendar-new-form" className="mod-cta">
-            Anlegen
+            {t('form.create')}
           </button>
         </>
       }
     >
       <form id="kanban-calendar-new-form" onSubmit={submit}>
         <label className="kanban-calendar-field">
-          <span>Titel</span>
+          <span>{t('form.title')}</span>
           <input
             type="text"
             value={title}
             autoFocus
-            placeholder="Was ist zu tun?"
+            placeholder={t('form.titlePlaceholder')}
             onChange={(event) => setTitle(event.target.value)}
           />
         </label>
 
         <label className="kanban-calendar-field">
-          <span>Termin</span>
+          <span>{t('form.date')}</span>
           <input type="date" value={day} onChange={(event) => setDay(event.target.value)} />
         </label>
 
         <label className="kanban-calendar-field">
-          <span>Zeit (optional)</span>
+          <span>{t('form.timeOptional')}</span>
           <input
             type="text"
             value={time}
-            placeholder="09:30 oder 09:00-11:30"
+            placeholder={t('form.timePlaceholder')}
             onChange={(event) => setTime(event.target.value)}
           />
         </label>
 
         <label className="kanban-calendar-field">
-          <span>Tags (optional)</span>
+          <span>{t('form.tags')}</span>
           <input
             type="text"
             value={tags}
-            placeholder="Unterricht, privat"
+            placeholder={t('form.tagsPlaceholder')}
             onChange={(event) => setTags(event.target.value)}
           />
         </label>
 
         {lanes.length > 0 && (
           <label className="kanban-calendar-field">
-            <span>Liste</span>
+            <span>{t('form.list')}</span>
             <select value={listName} onChange={(event) => setListName(event.target.value)}>
-              <option value="">Erste offene Spalte</option>
+              <option value="">{t('form.firstOpenList')}</option>
               {lanes.map((lane) => (
                 <option key={lane} value={lane}>
                   {lane}

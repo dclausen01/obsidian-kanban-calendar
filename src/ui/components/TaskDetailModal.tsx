@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 
+import { t } from '../../i18n';
 import { displayTime, parseTimeSpan } from '../../syntax';
 import type { TaskUpdate } from '../../parser/task-writer';
 import type { KanbanTask } from '../../types';
@@ -61,12 +62,12 @@ function TaskDetails({
 }): React.ReactElement {
   return (
     <Modal
-      title="Aufgaben-Details"
+      title={t('task.details')}
       onClose={onClose}
       footer={
         <>
           <button type="button" onClick={onEdit}>
-            Bearbeiten
+            {t('task.edit')}
           </button>
           {task.linkedNote && (
             <button
@@ -75,9 +76,9 @@ function TaskDetails({
                 onOpenLinkedNote(task.linkedNote as string);
                 onClose();
               }}
-              title={`Notiz "${task.linkedNote}" öffnen`}
+              title={t('task.openNoteTooltip', { name: task.linkedNote })}
             >
-              Notiz öffnen
+              {t('task.openNote')}
             </button>
           )}
           <button
@@ -88,13 +89,13 @@ function TaskDetails({
               onClose();
             }}
           >
-            Im Board öffnen
+            {t('task.openBoard')}
           </button>
         </>
       }
     >
       <div className={`kanban-calendar-status${task.completed ? ' is-completed' : ''}`}>
-        {task.completed ? 'Erledigt' : 'Offen'}
+        {task.completed ? t('task.statusDone') : t('task.statusOpen')}
       </div>
 
       <p className="kanban-calendar-detail-title">{task.description}</p>
@@ -102,7 +103,7 @@ function TaskDetails({
       <dl className="kanban-calendar-detail-list">
         {task.date && (
           <>
-            <dt>Termin</dt>
+            <dt>{t('task.date')}</dt>
             <dd>
               {task.date}
               {task.endDate && ` – ${task.endDate}`}
@@ -112,31 +113,34 @@ function TaskDetails({
         )}
         {task.dueDate && (
           <>
-            <dt>Fällig</dt>
+            <dt>{t('task.due')}</dt>
             <dd>{task.dueDate}</dd>
           </>
         )}
         {task.repeat && (
           <>
-            <dt>Wiederholung</dt>
+            <dt>{t('task.repeat')}</dt>
             <dd>{task.repeat}</dd>
           </>
         )}
         {task.progress.total > 0 && (
           <>
-            <dt>Unteraufgaben</dt>
+            <dt>{t('task.subtasks')}</dt>
             <dd>
-              {task.progress.done} von {task.progress.total} erledigt
+              {t('task.subtaskProgress', {
+                done: task.progress.done,
+                total: task.progress.total,
+              })}
             </dd>
           </>
         )}
         {task.listName && (
           <>
-            <dt>Liste</dt>
+            <dt>{t('task.list')}</dt>
             <dd>{task.listName}</dd>
           </>
         )}
-        <dt>Datei</dt>
+        <dt>{t('task.file')}</dt>
         <dd>{task.source}</dd>
       </dl>
 
@@ -179,7 +183,7 @@ function TaskEditForm({
 
     const parsedTime = parseTimeSpan(time);
     if (parsedTime === 'invalid') {
-      setError('Zeit bitte als 09:30 oder 09:00-11:30 angeben.');
+      setError(t('form.errorTime'));
       return;
     }
 
@@ -202,46 +206,46 @@ function TaskEditForm({
 
   return (
     <Modal
-      title="Aufgabe bearbeiten"
+      title={t('task.edit')}
       onClose={onClose}
       footer={
         <>
           <button type="button" onClick={onCancel}>
-            Abbrechen
+            {t('form.cancel')}
           </button>
           <button type="submit" form="kanban-calendar-edit-form" className="mod-cta">
-            Speichern
+            {t('form.save')}
           </button>
         </>
       }
     >
       <form id="kanban-calendar-edit-form" onSubmit={submit}>
         <label className="kanban-calendar-field">
-          <span>Titel</span>
+          <span>{t('form.title')}</span>
           <input type="text" value={title} onChange={(event) => setTitle(event.target.value)} />
         </label>
 
         <label className="kanban-calendar-field">
-          <span>Termin</span>
+          <span>{t('form.date')}</span>
           <input type="date" value={date} onChange={(event) => setDate(event.target.value)} />
         </label>
 
         <label className="kanban-calendar-field">
-          <span>Ende (mehrtägig, optional)</span>
+          <span>{t('form.endDate')}</span>
           <input type="date" value={endDate} onChange={(event) => setEndDate(event.target.value)} />
         </label>
 
         <label className="kanban-calendar-field">
-          <span>Fällig (optional)</span>
+          <span>{t('form.dueDate')}</span>
           <input type="date" value={dueDate} onChange={(event) => setDueDate(event.target.value)} />
         </label>
 
         <label className="kanban-calendar-field">
-          <span>Zeit</span>
+          <span>{t('form.time')}</span>
           <input
             type="text"
             value={time}
-            placeholder="09:30 oder 09:00-11:30"
+            placeholder={t('form.timePlaceholder')}
             onChange={(event) => setTime(event.target.value)}
           />
         </label>
@@ -252,7 +256,7 @@ function TaskEditForm({
             checked={completed}
             onChange={(event) => setCompleted(event.target.checked)}
           />
-          <span>Erledigt</span>
+          <span>{t('form.done')}</span>
         </label>
 
         {error && <p className="kanban-calendar-error">{error}</p>}

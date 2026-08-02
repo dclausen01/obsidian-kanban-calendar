@@ -8,6 +8,7 @@
  */
 import { App, Notice, TFile, normalizePath } from 'obsidian';
 
+import { t } from '../i18n';
 import { reportError } from '../log';
 import { parseIsoDate } from '../syntax';
 
@@ -82,7 +83,7 @@ export async function openDailyNote(app: App, iso: string): Promise<void> {
       file = await app.vault.create(path, '');
     } catch (error) {
       reportError('Could not create the daily note', error);
-      new Notice(`Tagesnotiz konnte nicht angelegt werden: ${path}`);
+      new Notice(t('notice.dailyNoteFailed', { path }));
       return;
     }
   }

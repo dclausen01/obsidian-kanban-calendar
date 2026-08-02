@@ -1,6 +1,7 @@
 import React from 'react';
 
 import { addDays, startOfWeek } from '../../calendar/date-utils';
+import { t } from '../../i18n';
 import type { CalendarViewMode } from '../../types';
 
 export interface CalendarHeaderProps {
@@ -13,17 +14,19 @@ export interface CalendarHeaderProps {
   onToggleBacklog(): void;
 }
 
-const VIEW_LABELS: Array<[CalendarViewMode, string]> = [
-  ['agenda', 'Agenda'],
-  ['week', 'Woche'],
-  ['month', 'Monat'],
-  ['year', 'Jahr'],
+const VIEW_KEYS: Array<[CalendarViewMode, 'view.agenda' | 'view.week' | 'view.month' | 'view.year']> = [
+  ['agenda', 'view.agenda'],
+  ['week', 'view.week'],
+  ['month', 'view.month'],
+  ['year', 'view.year'],
 ];
 
 function headerTitle(view: CalendarViewMode, date: Date): string {
   switch (view) {
     case 'agenda':
-      return `ab ${date.toLocaleDateString('de-DE', { day: 'numeric', month: 'long' })}`;
+      return t('nav.from', {
+        date: date.toLocaleDateString(undefined, { day: 'numeric', month: 'long' }),
+      });
     case 'week': {
       const monday = startOfWeek(date);
       const sunday = addDays(monday, 6);
@@ -59,17 +62,18 @@ export function CalendarHeader({
           className={backlogOpen ? 'is-active' : ''}
           onClick={onToggleBacklog}
           aria-pressed={backlogOpen}
-          title="Ungeplante Aufgaben ein-/ausblenden"
+          title={t('backlog.toggle')}
         >
-          Ungeplant{backlogCount > 0 ? ` (${backlogCount})` : ''}
+          {t('backlog.title')}
+          {backlogCount > 0 ? ` (${backlogCount})` : ''}
         </button>
-        <button type="button" onClick={() => onNavigate(-1)} aria-label="Zurück">
+        <button type="button" onClick={() => onNavigate(-1)} aria-label={t('nav.previous')}>
           ‹
         </button>
         <button type="button" onClick={() => onNavigate(0)}>
-          Heute
+          {t('nav.today')}
         </button>
-        <button type="button" onClick={() => onNavigate(1)} aria-label="Weiter">
+        <button type="button" onClick={() => onNavigate(1)} aria-label={t('nav.next')}>
           ›
         </button>
       </div>
@@ -77,7 +81,7 @@ export function CalendarHeader({
       <div className="kanban-calendar-title">{headerTitle(view, date)}</div>
 
       <div className="kanban-calendar-view-switch" role="tablist">
-        {VIEW_LABELS.map(([mode, label]) => (
+        {VIEW_KEYS.map(([mode, key]) => (
           <button
             key={mode}
             type="button"
@@ -86,7 +90,7 @@ export function CalendarHeader({
             className={view === mode ? 'is-active' : ''}
             onClick={() => onViewChange(mode)}
           >
-            {label}
+            {t(key)}
           </button>
         ))}
       </div>

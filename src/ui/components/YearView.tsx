@@ -1,6 +1,7 @@
 import React from 'react';
 
 import { monthsOfYear } from '../../calendar/date-utils';
+import { t } from '../../i18n';
 import type { KanbanTask } from '../../types';
 
 export interface YearViewProps {
@@ -43,13 +44,15 @@ export function YearView({ date, tasks, onOpenMonth }: YearViewProps): React.Rea
             onClick={() => onOpenMonth(month)}
           >
             <span className="kanban-calendar-month-name">
-              {month.toLocaleDateString('de-DE', { month: 'long' })}
+              {month.toLocaleDateString(undefined, { month: 'long' })}
             </span>
             <span className="kanban-calendar-month-bar" aria-hidden="true">
               <span style={{ width: `${(total / busiest) * 100}%` }} />
             </span>
             <span className="kanban-calendar-month-count">
-              {total === 0 ? 'nichts geplant' : `${open} offen / ${total} gesamt`}
+              {total === 0
+                ? t('calendar.nothingPlanned')
+                : t('calendar.monthCount', { open, total })}
             </span>
           </button>
         );

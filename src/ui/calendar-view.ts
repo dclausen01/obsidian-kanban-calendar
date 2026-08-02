@@ -6,6 +6,7 @@ import { addDays } from '../calendar/date-utils';
 import type { OverlayEvent } from '../calendar/event-index';
 import { tasksToIcs } from '../ics/ics-export';
 import { IcsService } from '../ics/ics-source';
+import { t } from '../i18n';
 import { debug, reportError } from '../log';
 import { filterTasks } from '../parser/kanban-parser';
 import {
@@ -33,11 +34,11 @@ const RELOAD_DELAY_MS = 400;
 const OVERLAY_DAYS_BACK = 60;
 const OVERLAY_DAYS_AHEAD = 400;
 
-const WRITE_FAILURE_MESSAGE: Record<WriteFailure, string> = {
-  'not-found': 'Aufgabe wurde in der Datei nicht gefunden — wurde sie inzwischen geändert?',
-  ambiguous: 'Mehrere identische Aufgaben gefunden. Bitte im Kanban-Board bearbeiten.',
-  'no-change': 'Nichts zu ändern.',
-  'no-lane': 'Keine passende Kanban-Spalte gefunden.',
+const WRITE_FAILURE_KEY: Record<WriteFailure, 'notice.writeNotFound' | 'notice.writeAmbiguous' | 'notice.writeNoChange' | 'notice.writeNoLane'> = {
+  'not-found': 'notice.writeNotFound',
+  ambiguous: 'notice.writeAmbiguous',
+  'no-change': 'notice.writeNoChange',
+  'no-lane': 'notice.writeNoLane',
 };
 
 export class KanbanCalendarView extends ItemView {
@@ -62,7 +63,7 @@ export class KanbanCalendarView extends ItemView {
   }
 
   getDisplayText(): string {
-    return 'Kanban-Kalender';
+    return t('view.title');
   }
 
   getIcon(): string {
@@ -150,7 +151,7 @@ export class KanbanCalendarView extends ItemView {
       debug('loaded', this.tasks.length, 'tasks');
     } catch (error) {
       reportError('Could not read Kanban tasks', error);
-      new Notice('Kanban-Kalender: Aufgaben konnten nicht gelesen werden.');
+      new Notice(t('notice.readFailed'));
       this.tasks = [];
     }
   }
@@ -173,7 +174,7 @@ export class KanbanCalendarView extends ItemView {
 
     this.events = events;
     if (failed.length > 0) {
-      new Notice(`Kalender nicht erreichbar: ${failed.join(', ')}`);
+      new Notice(t('notice.calendarsUnreachable', { names: failed.join(', ') }));
     }
     debug('overlay events', events.length);
   }
@@ -201,7 +202,7 @@ export class KanbanCalendarView extends ItemView {
 
   private notifyFailure(result: WriteResult): void {
     if (result.ok || result.reason === 'no-change') return;
-    new Notice(WRITE_FAILURE_MESSAGE[result.reason]);
+    new Notice(t(WRITE_FAILURE_KEY[result.reason]));
   }
 
   private render(): void {
@@ -241,10 +242,7 @@ export class KanbanCalendarView extends ItemView {
         onTaskCreate: async (options: NewTaskOptions) => {
           const target = this.plugin.settings.defaultKanbanBoard;
           if (!target) {
-            new Notice(
-              'Bitte zuerst in den Einstellungen ein Standard-Kanban-Board festlegen, ' +
-                'damit neue Aufgaben dort angelegt werden können.'
-            );
+            new Notice(t('notice.noBoardConfigured'));
             return;
           }
           const result = await this.repository.create(target, options);
@@ -278,7 +276,7 @@ export class KanbanCalendarView extends ItemView {
   private async openTaskSource(task: KanbanTask): Promise<void> {
     const file = this.app.vault.getAbstractFileByPath(task.source);
     if (!(file instanceof TFile)) {
-      new Notice(`Datei nicht gefunden: ${task.source}`);
+      new Notice(t('notice.fileNotFound', { path: task.source }));
       return;
     }
     await this.app.workspace.getLeaf(false).openFile(file);
@@ -294,7 +292,7 @@ export class KanbanCalendarView extends ItemView {
   private async openLinkedNote(noteName: string): Promise<void> {
     const file = this.app.metadataCache.getFirstLinkpathDest(noteName, '');
     if (!file) {
-      new Notice(`Notiz "${noteName}" existiert noch nicht.`);
+      new Notice(t('notice.noteMissing', { name: noteName }));
       return;
     }
     await this.app.workspace.getLeaf(false).openFile(file);

@@ -1,6 +1,7 @@
 import React from 'react';
 
 import type { OverlayEvent } from '../../calendar/event-index';
+import { t } from '../../i18n';
 import { displayTime, parseIsoDate } from '../../syntax';
 import type { KanbanTask, TaskColorConfig } from '../../types';
 import { Modal } from './Modal';
@@ -36,7 +37,7 @@ export function DayTasksModal({
 }: DayTasksModalProps): React.ReactElement {
   const date = parseIsoDate(iso);
   const heading = date
-    ? date.toLocaleDateString('de-DE', {
+    ? date.toLocaleDateString(undefined, {
         weekday: 'long',
         day: 'numeric',
         month: 'long',
@@ -57,7 +58,7 @@ export function DayTasksModal({
             onClose();
           }}
         >
-          Neue Aufgabe
+          {t('form.newTask')}
         </button>
       }
     >
@@ -80,7 +81,7 @@ export function DayTasksModal({
       )}
 
       {tasks.length === 0 ? (
-        <p className="kanban-calendar-empty">Keine Aufgaben an diesem Tag.</p>
+        <p className="kanban-calendar-empty">{t('calendar.noTasks')}</p>
       ) : (
         <div className="kanban-calendar-day-list">
           {tasks.map((task) => (

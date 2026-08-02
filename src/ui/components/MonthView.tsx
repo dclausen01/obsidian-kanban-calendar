@@ -4,6 +4,7 @@ import { monthGrid, type GridDay } from '../../calendar/date-utils';
 import { eventsOn, type EventIndex, type OverlayEvent } from '../../calendar/event-index';
 import { tasksOn, type TaskIndex } from '../../calendar/task-index';
 import { dayWorkload, formatMinutes } from '../../calendar/workload';
+import { t } from '../../i18n';
 import type { KanbanTask, TaskColorConfig } from '../../types';
 import { useDropTarget } from '../use-drop-target';
 import { TaskChip } from './TaskChip';
@@ -136,7 +137,7 @@ function MonthCell({
           <button
             type="button"
             className="kanban-calendar-day-number is-link"
-            title="Tagesnotiz öffnen"
+            title={t('calendar.openDailyNote')}
             onClick={() => onOpenDailyNote(day.iso)}
           >
             {day.date.getDate()}
@@ -148,7 +149,7 @@ function MonthCell({
         <button
           type="button"
           className="kanban-calendar-add"
-          title="Neue Aufgabe an diesem Tag"
+          title={t('calendar.addTask')}
           onClick={() => onCreateTask(day.iso)}
         >
           +
@@ -175,16 +176,16 @@ function MonthCell({
             key={`due-${task.id}`}
             type="button"
             className="kanban-calendar-due"
-            title={`Fällig: ${task.description} (eingeplant am ${task.date ?? 'unbestimmt'})`}
+            title={t('calendar.dueTooltip', { title: task.description, date: task.date ?? '—' })}
             onClick={() => onSelectTask(task)}
           >
-            fällig: {task.description}
+            {t('calendar.due', { title: task.description })}
           </button>
         ))}
         {hidden > 0 && (
           // Used to be a dead label; the tasks it hid were unreachable.
           <button type="button" className="kanban-calendar-more" onClick={() => onShowDay(day.iso)}>
-            +{hidden} weitere
+            {t('calendar.more', { count: hidden })}
           </button>
         )}
       </div>
@@ -192,7 +193,10 @@ function MonthCell({
       {workloadBudgetMinutes > 0 && workload.minutes > 0 && (
         <div
           className={`kanban-calendar-workload${workload.overloaded ? ' is-overloaded' : ''}`}
-          title={`Geplant: ${formatMinutes(workload.minutes)} in ${workload.count} Aufgaben`}
+          title={t('calendar.workload', {
+            duration: formatMinutes(workload.minutes),
+            count: workload.count,
+          })}
         >
           <span style={{ width: `${Math.min(100, workload.ratio * 100)}%` }} />
         </div>

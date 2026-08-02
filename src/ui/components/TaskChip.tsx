@@ -1,5 +1,6 @@
 import React from 'react';
 
+import { t } from '../../i18n';
 import { displayTime } from '../../syntax';
 import type { KanbanTask, TaskColorConfig } from '../../types';
 import { readableTextColor, resolveTaskColor } from '../colors';
@@ -62,7 +63,7 @@ export function TaskChip({
         task.completed ? ' is-completed' : ''
       }${isSpan ? ' is-span' : ''}${task.virtualOf ? ' is-virtual' : ''}`}
       style={style}
-      title={task.virtualOf ? `${title} · Wiederholung` : title}
+      title={task.virtualOf ? `${title} · ${t('calendar.repetition')}` : title}
       draggable={!task.virtualOf}
       onDragStart={handleDragStart}
       onClick={() => onSelect(task)}
@@ -82,7 +83,7 @@ export function TaskChip({
           checked={task.completed}
           onClick={handleToggle}
           onChange={() => undefined}
-          aria-label={task.completed ? 'Als offen markieren' : 'Als erledigt markieren'}
+          aria-label={task.completed ? t('task.markOpen') : t('task.markDone')}
         />
       )}
       {time && <span className="kanban-calendar-task-time">{time}</span>}

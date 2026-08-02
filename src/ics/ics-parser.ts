@@ -248,6 +248,9 @@ export function parseRrule(rule: string): Recurrence | null {
     return null;
   }
 
+  // UNTIL is an instant, usually in UTC; it is reduced to the local day it
+  // falls on. Occurrences are compared by day, so a rule can over-run its bound
+  // by at most the hours between the instant and local midnight.
   const until = parts.UNTIL ? parseIcsDate(parts.UNTIL)?.iso : undefined;
   const byDay = parts.BYDAY
     ? parts.BYDAY.split(',')

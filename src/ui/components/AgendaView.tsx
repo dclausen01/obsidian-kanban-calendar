@@ -3,6 +3,7 @@ import React from 'react';
 import { addDays, startOfDay } from '../../calendar/date-utils';
 import { eventsOn, type EventIndex } from '../../calendar/event-index';
 import { tasksOn, type TaskIndex } from '../../calendar/task-index';
+import { t } from '../../i18n';
 import { displayTime, formatIsoDate } from '../../syntax';
 import type { KanbanTask, TaskColorConfig } from '../../types';
 import { useDropTarget } from '../use-drop-target';
@@ -56,7 +57,7 @@ export function AgendaView({
     return (
       <div className="kanban-calendar-agenda">
         <p className="kanban-calendar-empty">
-          In den nächsten {HORIZON_DAYS} Tagen ist nichts geplant.
+          {t('calendar.agendaEmpty', { days: HORIZON_DAYS })}
         </p>
       </div>
     );
@@ -118,13 +119,17 @@ function AgendaDay({
     >
       <header className="kanban-calendar-agenda-head">
         <span className="kanban-calendar-agenda-date">
-          {date.toLocaleDateString('de-DE', { weekday: 'short', day: 'numeric', month: 'short' })}
+          {date.toLocaleDateString(undefined, {
+            weekday: 'short',
+            day: 'numeric',
+            month: 'short',
+          })}
         </span>
         {holiday && <span className="kanban-calendar-holiday-label">{holiday}</span>}
         <button
           type="button"
           className="kanban-calendar-add"
-          title="Neue Aufgabe an diesem Tag"
+          title={t('calendar.addTask')}
           onClick={() => onCreateTask(iso)}
         >
           +

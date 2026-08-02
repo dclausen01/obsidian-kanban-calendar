@@ -67,7 +67,7 @@ const TIME_PATTERN = /@@\{?(\d{1,2}:\d{2})(?:\s*-\s*(\d{1,2}:\d{2}))?\}?/;
  * colour literal (`#4caf50` — starts with a digit anyway) nor a URL fragment
  * (`…/page#section`) is picked up.
  */
-const TAG_PATTERN = /(?<![^\s(\[>])#([\p{L}_][\p{L}\p{N}_/-]*)/gu;
+const TAG_PATTERN = /(?<![^\s([>])#([\p{L}_][\p{L}\p{N}_/-]*)/gu;
 
 /**
  * Any of the three marker kinds, in one pass, so that a card line can be split
@@ -77,7 +77,7 @@ const TAG_PATTERN = /(?<![^\s(\[>])#([\p{L}_][\p{L}\p{N}_/-]*)/gu;
  * an attribute named nothing with the value `14:30`.
  */
 const MARKER_PATTERN =
-  /(?<!@)@\p{L}*\{[^}]*\}|@@\{?\d{1,2}:\d{2}(?:\s*-\s*\d{1,2}:\d{2})?\}?|(?<![^\s(\[>])#[\p{L}_][\p{L}\p{N}_/-]*/gu;
+  /(?<!@)@\p{L}*\{[^}]*\}|@@\{?\d{1,2}:\d{2}(?:\s*-\s*\d{1,2}:\d{2})?\}?|(?<![^\s([>])#[\p{L}_][\p{L}\p{N}_/-]*/gu;
 
 const WIKILINK_PATTERN = /\[\[([^[\]|]+)(?:\|([^[\]]+))?\]\]/g;
 const MARKDOWN_LINK_PATTERN = /\[([^[\]]*)\]\(([^()\s]+)\)/g;

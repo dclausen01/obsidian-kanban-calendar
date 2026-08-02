@@ -1,5 +1,6 @@
 import React from 'react';
 
+import { t } from '../../i18n';
 import { tagColor } from '../colors';
 
 export interface CalendarFilter {
@@ -40,7 +41,7 @@ export function FilterBar({ filter, availableTags, onChange }: FilterBarProps): 
         type="search"
         className="kanban-calendar-filter-query"
         value={filter.query}
-        placeholder="Aufgaben durchsuchen…"
+        placeholder={t('filter.search')}
         onChange={(event) => onChange({ ...filter, query: event.target.value })}
       />
 
@@ -50,12 +51,12 @@ export function FilterBar({ filter, availableTags, onChange }: FilterBarProps): 
           checked={filter.showCompleted}
           onChange={(event) => onChange({ ...filter, showCompleted: event.target.checked })}
         />
-        <span>Erledigte</span>
+        <span>{t('filter.completed')}</span>
       </label>
 
       {active && (
         <button type="button" onClick={() => onChange(EMPTY_FILTER)}>
-          Filter zurücksetzen
+          {t('filter.reset')}
         </button>
       )}
 

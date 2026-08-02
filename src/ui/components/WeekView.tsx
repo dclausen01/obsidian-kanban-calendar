@@ -5,7 +5,8 @@ import { eventsOn, type EventIndex, type OverlayEvent } from '../../calendar/eve
 import { layoutBlocks, spanningHours, type TimeBlock } from '../../calendar/layout';
 import { tasksOn, type TaskIndex } from '../../calendar/task-index';
 import { dayWorkload, formatMinutes } from '../../calendar/workload';
-import { displayTime, minutesToTime, timeToMinutes } from '../../syntax';
+import { t } from '../../i18n';
+import { displayTime, minutesToTime, timeToMinutes, type TimeSpan } from '../../syntax';
 import type { KanbanTask, TaskColorConfig } from '../../types';
 import { readableTextColor, resolveTaskColor } from '../colors';
 import { useDropTarget } from '../use-drop-target';
@@ -38,6 +39,15 @@ export interface WeekViewProps {
 interface TimedEntry {
   task: KanbanTask;
   block: TimeBlock;
+  /** Pre-rendered so the chip does not have to re-narrow `task.time`. */
+  label: string;
+}
+
+/** An overlay event that has a time, narrowed so no assertion is needed. */
+type TimedEvent = OverlayEvent & { time: TimeSpan };
+
+function isTimed(event: OverlayEvent): event is TimedEvent {
+  return event.time !== undefined;
 }
 
 /** Splits a day's tasks into the time grid and the all-day strip above it. */
@@ -55,16 +65,20 @@ function splitByTime(tasks: readonly KanbanTask[]): {
     }
     const startMin = timeToMinutes(task.time.start);
     const endMin = task.time.end ? timeToMinutes(task.time.end) : startMin + DEFAULT_DURATION_MIN;
-    timed.push({ task, block: { startMin, endMin: Math.max(endMin, startMin + 15) } });
+    timed.push({
+      task,
+      block: { startMin, endMin: Math.max(endMin, startMin + 15) },
+      label: displayTime(task.time),
+    });
   }
 
   return { timed, allDay };
 }
 
 /** Time block for a subscribed calendar entry. */
-function eventBlock(event: OverlayEvent): TimeBlock {
-  const startMin = timeToMinutes(event.time!.start);
-  const endMin = event.time!.end ? timeToMinutes(event.time!.end) : startMin + 60;
+function eventBlock(event: TimedEvent): TimeBlock {
+  const startMin = timeToMinutes(event.time.start);
+  const endMin = event.time.end ? timeToMinutes(event.time.end) : startMin + 60;
   return { startMin, endMin: Math.max(endMin, startMin + 15) };
 }
 
@@ -100,14 +114,13 @@ export function WeekView({
       })),
     // `days` is derived from `date`; keying on the ISO span keeps this stable
     // across renders that did not change the week.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
     [weekKey, index, events]
   );
 
   const { fromHour, toHour } = spanningHours(
     [
       ...perDay.flatMap((entry) => entry.timed.map((timed) => timed.block)),
-      ...perDay.flatMap((entry) => entry.events.filter((event) => event.time).map(eventBlock)),
+      ...perDay.flatMap((entry) => entry.events.filter(isTimed).map(eventBlock)),
     ],
     DEFAULT_FROM_HOUR,
     DEFAULT_TO_HOUR
@@ -135,7 +148,7 @@ export function WeekView({
             title={holidays.get(day.iso)}
           >
             <span className="kanban-calendar-weekday">
-              {day.date.toLocaleDateString('de-DE', { weekday: 'short' })}
+              {day.date.toLocaleDateString(undefined, { weekday: 'short' })}
             </span>
             <span className="kanban-calendar-day-number">{day.date.getDate()}</span>
             {workloadBudgetMinutes > 0 && workload.minutes > 0 && (
@@ -143,7 +156,10 @@ export function WeekView({
                 className={`kanban-calendar-workload-label${
                   workload.overloaded ? ' is-overloaded' : ''
                 }`}
-                title={`Geplant: ${formatMinutes(workload.minutes)} in ${workload.count} Aufgaben`}
+                title={t('calendar.workload', {
+                  duration: formatMinutes(workload.minutes),
+                  count: workload.count,
+                })}
               >
                 {formatMinutes(workload.minutes)}
               </span>
@@ -151,7 +167,7 @@ export function WeekView({
             <button
               type="button"
               className="kanban-calendar-add"
-              title="Neue Aufgabe an diesem Tag"
+              title={t('calendar.addTask')}
               onClick={() => onCreateTask(day.iso)}
             >
               +
@@ -162,7 +178,7 @@ export function WeekView({
       </div>
 
       <div className="kanban-calendar-allday">
-        <div className="kanban-calendar-gutter">ganztägig</div>
+        <div className="kanban-calendar-gutter">{t('calendar.allDay')}</div>
         {perDay.map((entry) => (
           <AllDayCell
             key={entry.day.iso}
@@ -190,7 +206,7 @@ export function WeekView({
             key={entry.day.iso}
             day={entry.day}
             entries={entry.timed}
-            events={entry.events.filter((event) => event.time)}
+            events={entry.events.filter(isTimed)}
             isHoliday={holidays.has(entry.day.iso)}
             colors={colors}
             fromHour={fromHour}
@@ -287,7 +303,7 @@ function DayColumn({
 }: {
   day: GridDay;
   entries: TimedEntry[];
-  events: readonly OverlayEvent[];
+  events: readonly TimedEvent[];
   isHoliday: boolean;
   colors: readonly TaskColorConfig[];
   fromHour: number;
@@ -352,7 +368,7 @@ function DayColumn({
               event.title,
               event.location,
               event.sourceName,
-              event.approximateZone ? 'Zeitzone angenommen' : null,
+              event.approximateZone ? t('calendar.timezoneApproximate') : null,
             ]
               .filter(Boolean)
               .join(' · ')}
@@ -405,7 +421,7 @@ function TimeBlockChip({
     <div
       className={`kanban-calendar-block${task.completed ? ' is-completed' : ''}`}
       style={style}
-      title={`${displayTime(task.time!)} ${task.description}`}
+      title={`${entry.label} ${task.description}`}
       draggable
       onDragStart={(event) => {
         event.dataTransfer.setData('text/plain', task.id);
@@ -413,7 +429,7 @@ function TimeBlockChip({
       }}
       onClick={() => onSelect(task)}
     >
-      <span className="kanban-calendar-block-time">{displayTime(task.time!)}</span>
+      <span className="kanban-calendar-block-time">{entry.label}</span>
       <span className="kanban-calendar-block-title">{task.description}</span>
     </div>
   );

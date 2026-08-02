@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react';
 
+import { t } from '../../i18n';
 import type { KanbanTask, TaskColorConfig } from '../../types';
 import { useDropTarget } from '../use-drop-target';
 import { TaskChip } from './TaskChip';
@@ -53,13 +54,13 @@ export function BacklogPanel({
       {...drop.handlers}
     >
       <div className="kanban-calendar-backlog-head">
-        <strong>Ungeplant</strong>
+        <strong>{t('backlog.title')}</strong>
         <span className="kanban-calendar-backlog-count">{visible.length}</span>
         <button
           type="button"
           className="kanban-calendar-modal-close"
           onClick={onClose}
-          aria-label="Backlog schließen"
+          aria-label={t('backlog.close')}
         >
           ×
         </button>
@@ -69,12 +70,12 @@ export function BacklogPanel({
         <input
           type="search"
           value={query}
-          placeholder="Suchen…"
+          placeholder={t('backlog.search')}
           onChange={(event) => setQuery(event.target.value)}
         />
         {lanes.length > 0 && (
           <select value={lane} onChange={(event) => setLane(event.target.value)}>
-            <option value="">Alle Listen</option>
+            <option value="">{t('backlog.allLists')}</option>
             {lanes.map((name) => (
               <option key={name} value={name}>
                 {name}
@@ -87,9 +88,7 @@ export function BacklogPanel({
       <div className="kanban-calendar-backlog-list">
         {visible.length === 0 ? (
           <p className="kanban-calendar-empty">
-            {tasks.length === 0
-              ? 'Alle Aufgaben haben einen Termin.'
-              : 'Keine Treffer für diesen Filter.'}
+            {tasks.length === 0 ? t('backlog.empty') : t('backlog.noMatches')}
           </p>
         ) : (
           visible.map((task) => (
@@ -99,8 +98,7 @@ export function BacklogPanel({
       </div>
 
       <p className="kanban-calendar-backlog-hint">
-        Karte in den Kalender ziehen, um sie zu terminieren. Umgekehrt zieht man sie hierher, um den
-        Termin wieder zu entfernen.
+        {t('backlog.hint')}
       </p>
     </aside>
   );
